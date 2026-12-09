@@ -2,7 +2,7 @@
   import type { AuditEntry } from '../../lib/types';
   import { actionLabel, decisionLabel, opLabel, reasonLabel } from '../../lib/labels';
   import { mergeTypeChanges } from '../../lib/journal';
-  import { zoneHref } from '../../lib/router.svelte';
+  import { router, zoneHref } from '../../lib/router.svelte';
   import { typeLabel } from '../../lib/forwards';
   import { api } from '../../lib/api';
   import { saveStaged, takeStaged } from '../../lib/stagedDraft';
@@ -32,7 +32,13 @@
     revertError = null;
     try {
       const inv = await api.inventory(zone);
-      const list = inv.unmanaged ? null : inverse(entry, inv.rrsets);
+      // The user went elsewhere while the zone loaded: stage nothing, move nowhere.
+      if (router.route.name !== 'journal') return;
+      if (inv.unmanaged) {
+        revertError = t('This zone is no longer managed by the gate.');
+        return;
+      }
+      const list = inverse(entry, inv.rrsets);
       if (!list) {
         revertError = t('A record set changed since this change: open the zone and edit it there.');
         return;

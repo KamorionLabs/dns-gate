@@ -5,4 +5,5 @@ export const kteams: Record<string, string> = {
     "Chaque enregistrement appartient à une équipe, et seuls ses membres peuvent le modifier. Passer des enregistrements à une autre équipe ne change pas la réponse DNS.",
   'What the team can do': "Ce que l'équipe peut faire",
   'Record sets of the team, by zone': "Enregistrements de l'équipe, par zone",
+  'The zones of the team could not be read.': "Les zones de l'équipe n'ont pas pu être lues.",
 };

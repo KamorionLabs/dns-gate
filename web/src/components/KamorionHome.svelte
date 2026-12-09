@@ -4,6 +4,7 @@
   import { href, zoneHref, teamsHref } from '../lib/router.svelte';
   import { identityLabel } from '../lib/identity';
   import { lastZone } from '../lib/look.svelte';
+  import { mapLimit } from '../lib/limit';
   import Icon from './Icon.svelte';
   import { t, num } from '../lib/i18n';
 
@@ -20,7 +21,7 @@
       .teams()
       .then(async (l) => {
         const list = l.teams.filter((tm) => tm.rrsets > 0).sort((a, b) => b.rrsets - a.rrsets);
-        const details = await Promise.all(list.map((tm) => api.team(tm.name).catch(() => null)));
+        const details = await mapLimit(list, 4, (tm) => api.team(tm.name).catch(() => null));
         const split: Record<string, Record<string, number>> = {};
         details.forEach((d) => d?.owned.forEach((o) => ((split[o.zone] ??= {})[d.name] = o.rrsets)));
         teams = list;

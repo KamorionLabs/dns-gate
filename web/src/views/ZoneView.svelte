@@ -260,7 +260,8 @@
   const rawStatus = $derived(router.params.get('status') ?? '');
   const statusF = $derived<StatusKey>((statusKeys as readonly string[]).includes(rawStatus) ? (rawStatus as StatusKey) : defaultStatus);
   $effect(() => {
-    if (inv && !(statusKeys as readonly string[]).includes(rawStatus)) untrack(() => router.setParams({ status: defaultStatus }));
+    // Waits for the look on a first visit: the default filter depends on it.
+    if (inv && look.known && !(statusKeys as readonly string[]).includes(rawStatus)) untrack(() => router.setParams({ status: defaultStatus }));
   });
 
   const inStatus = (r: RRset, s: StatusKey) =>
@@ -1265,6 +1266,8 @@
   }
   .c-ttl {
     color: var(--ink-3);
+  }
+  :global(:root[data-brand='kamorion']) .c-ttl {
     white-space: nowrap;
   }
   .name {

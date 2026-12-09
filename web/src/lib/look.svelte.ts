@@ -1,10 +1,22 @@
 import { applyBrand, initialBrand, type Brand } from './theme';
 
-/** Look of the instance, reactive: views pick their Kamorion layout from it. */
-export const look = $state<{ brand: Brand }>({ brand: initialBrand() });
+function remembered(): boolean {
+  try {
+    return localStorage.getItem('dns-gate.brand') !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Look of the instance, reactive: views pick their Kamorion layout from it.
+ * known: the look comes from /me or from a previous visit, not a guess.
+ */
+export const look = $state<{ brand: Brand; known: boolean }>({ brand: initialBrand(), known: remembered() });
 
 export function setBrand(b: Brand) {
   look.brand = b;
+  look.known = true;
   applyBrand(b);
 }
 

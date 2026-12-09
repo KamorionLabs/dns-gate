@@ -18,6 +18,7 @@
   let root: HTMLElement | undefined = $state();
 
   function pick(it: MenuItem) {
+    if (it.disabled) return;
     open = false;
     it.onclick?.();
   }
@@ -38,7 +39,11 @@
         {#if it.href && !it.disabled}
           <a role="menuitem" class:danger={it.danger} href={it.href} onclick={() => (open = false)}>{it.label}</a>
         {:else}
-          <button role="menuitem" type="button" class:danger={it.danger} disabled={it.disabled} title={it.hint} onclick={() => pick(it)}>{it.label}</button>
+          <!-- Disabled items stay focusable so the reason is read by keyboard and screen reader users. -->
+          <button role="menuitem" type="button" class:danger={it.danger} class:off={it.disabled} aria-disabled={it.disabled ? 'true' : undefined} onclick={() => pick(it)}>
+            {it.label}
+            {#if it.disabled && it.hint}<span class="why">{it.hint}</span>{/if}
+          </button>
         {/if}
       {/each}
     </div>
@@ -76,7 +81,7 @@
     text-align: left;
   }
   .pop a:hover,
-  .pop button:hover:not(:disabled),
+  .pop button:hover:not(.off),
   .pop a:focus-visible,
   .pop button:focus-visible {
     background: var(--well);
@@ -84,8 +89,15 @@
   .pop .danger {
     color: var(--wax);
   }
-  .pop button:disabled {
+  .pop .off {
     color: var(--ink-4);
     cursor: not-allowed;
+  }
+  .why {
+    display: block;
+    max-width: 260px;
+    white-space: normal;
+    font-size: 11.5px;
+    color: var(--ink-3);
   }
 </style>

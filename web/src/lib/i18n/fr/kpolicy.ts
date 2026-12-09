@@ -20,4 +20,6 @@ export const kpolicy: Record<string, string> = {
     "Ceci ouvre une proposition de droits qui retire {member} de ses rôles : vous retirez ses liaisons dans le brouillon, et la modification s'applique une fois la révision relue.",
   Continue: 'Continuer',
   'No group or identity is bound to a role.': "Aucun groupe ni aucune identité n'est lié à un rôle.",
+  'Also bound in the configuration file or by a delegation: a revision cannot remove it entirely':
+    'Aussi lié dans le fichier de configuration ou par une délégation : une révision ne peut pas le retirer entièrement',
 };

@@ -34,9 +34,13 @@
           setLocale(m.ui.locale);
           lang = locale();
         }
+        look.known = true;
         me = m;
       })
-      .catch(() => (me = null));
+      .catch(() => {
+        look.known = true;
+        me = null;
+      });
   });
 </script>
 

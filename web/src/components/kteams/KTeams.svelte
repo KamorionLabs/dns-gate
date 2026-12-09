@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mapLimit } from '../../lib/limit';
   import { api } from '../../lib/api';
   import type { Me, TeamDetail, TeamList, Transfer } from '../../lib/types';
   import { teamHref, transfersHref, zoneHref } from '../../lib/router.svelte';
@@ -28,9 +29,10 @@
   });
 
   $effect(() => {
-    for (const tm of concreteTeams(list?.teams ?? [])) {
-      api.team(tm.name).then((d) => (details[tm.name] = d)).catch(() => (details[tm.name] = null));
-    }
+    // A few at a time: an instance can have dozens of teams.
+    void mapLimit(concreteTeams(list?.teams ?? []), 4, (tm) =>
+      api.team(tm.name).then((d) => (details[tm.name] = d)).catch(() => (details[tm.name] = null)),
+    );
   });
 
   // The caller's teams first, then by record sets owned.
@@ -116,6 +118,8 @@
           <p class="sec">{t('Record sets of the team, by zone')}</p>
           {#if d === undefined}
             <div class="skeleton line"></div>
+          {:else if d === null}
+            <p class="hint">{t('The zones of the team could not be read.')}</p>
           {:else if zones.length}
             <ul class="bars">
               {#each zones as z (z.zone)}

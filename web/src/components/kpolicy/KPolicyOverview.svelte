@@ -41,15 +41,22 @@
       : t('Set in the configuration file: changed through Git and a redeploy');
   }
 
+  // A revision only removes managed bindings: one also bound elsewhere would keep its access.
+  function removeHint(a: Audience): string | undefined {
+    if (!a.layers.includes('managed')) return layerHint(a);
+    if (a.layers.some((l) => l !== 'managed')) return t('Also bound in the configuration file or by a delegation: a revision cannot remove it entirely');
+  }
+
   function items(p: EffectivePolicy, a: Audience) {
     const lock = lockHint(p);
     const fixed = lock ?? layerHint(a);
+    const gone = lock ?? removeHint(a);
     const edit = policyHref('edit');
     return [
       { label: t('Change role'), href: edit, disabled: !!fixed, hint: fixed },
       // A managed binding can open zones to any group, whatever layer binds it today.
       { label: t('Open zones'), href: edit, disabled: !!lock, hint: lock },
-      { label: t('Remove'), danger: true, disabled: !!fixed, hint: fixed, onclick: () => (removing = a.id) },
+      { label: t('Remove'), danger: true, disabled: !!gone, hint: gone, onclick: () => (removing = a.id) },
     ];
   }
   // Big policies: what other roles can do is long, the first lines say enough.

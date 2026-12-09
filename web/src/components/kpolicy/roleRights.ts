@@ -6,25 +6,60 @@ import { rolesOf, rolePermissions } from '../../lib/access';
 import { describePermissions } from '../../lib/permissions';
 import { folderMatch, hostMatch, zoneMatch } from '../../lib/glob';
 
-const all = (xs: string[], wildcard: string) => xs.length === 0 || xs.includes(wildcard);
-
 /** Permissions split one action each, so two roles compare action by action. */
 const atoms = (perms: Permission[]) => perms.flatMap((p) => p.actions.map((a) => ({ ...p, actions: [a] })));
 
+/** One place, host and type a rule grants: a zone or a folder, never both. */
+interface Single {
+  action: string;
+  zone?: string;
+  folder?: string;
+  host: string;
+  type: string;
+}
+
+const glob = (s: string) => s.includes('*');
+
+/** Every single right of a rule; an empty host or type list means all of them. */
+export function singles(p: Permission): Single[] {
+  const action = p.actions[0] ?? '';
+  const places: { zone?: string; folder?: string }[] = [...p.zones.map((zone) => ({ zone })), ...(p.folders ?? []).map((folder) => ({ folder }))];
+  const hosts = p.hosts.length ? p.hosts : ['**'];
+  const types = p.types.length ? p.types : ['*'];
+  return places.flatMap((pl) => hosts.flatMap((host) => types.map((type) => ({ action, ...pl, host, type }))));
+}
+
+// A label no real host or pattern holds: "*" in s stands for any label, so a
+// pattern covers it only if it matches whatever that label is.
+const ANY = '\u0000';
+
+/** Whether host pattern h matches every host pattern s matches ("**" in s: only by "**" rules). */
+function hostCovers(h: string, s: string): boolean {
+  if (s.split('.').includes('**')) return false;
+  return hostMatch(h, s.split('.').map((l) => (l === '*' ? ANY : l)).join('.'));
+}
+
 /**
- * Whether atom a grants everything atom b grants. Conservative: a rule only
- * covers what its own zones, folders, hosts and types match, never a union of rules.
+ * Whether rule a grants the single right s. Conservative: a pattern in s is
+ * covered only by the same pattern or a broader wildcard, so a role never
+ * shows a right it does not have.
  */
-export function covers(a: Permission, b: Permission): boolean {
-  if (a.actions[0] !== b.actions[0]) return false;
-  const zones =
-    a.zones.includes('*') ||
-    (!b.zones.includes('*') &&
-      b.zones.every((z) => a.zones.some((x) => x === z || zoneMatch(x, z))) &&
-      (b.folders ?? []).every((f) => (a.folders ?? []).some((x) => x === f || folderMatch(x, f))));
-  const hosts = all(a.hosts, '**') || (!all(b.hosts, '**') && b.hosts.every((h) => a.hosts.some((x) => x === h || hostMatch(x, h))));
-  const types = all(a.types, '*') || (!all(b.types, '*') && b.types.every((t) => a.types.includes(t)));
-  return zones && hosts && types;
+function grantsSingle(a: Permission, s: Single): boolean {
+  if (a.actions[0] !== s.action) return false;
+  const place = a.zones.includes('*')
+    ? true
+    : s.zone !== undefined
+      ? s.zone !== '*' && a.zones.some((z) => z === s.zone || (!glob(s.zone!) && zoneMatch(z, s.zone!)))
+      : (a.folders ?? []).some((f) => f === s.folder || (!glob(s.folder!) && folderMatch(f, s.folder!)));
+  const host =
+    a.hosts.length === 0 || a.hosts.includes('**') || (s.host !== '**' && a.hosts.some((h) => h === s.host || hostCovers(h, s.host)));
+  const type = a.types.length === 0 || a.types.includes('*') || (s.type !== '*' && a.types.some((t) => t.toUpperCase() === s.type.toUpperCase()));
+  return place && host && type;
+}
+
+/** Whether a set of rules grants everything rule b grants, possibly through several rules. */
+export function covers(rules: Permission[], b: Permission): boolean {
+  return singles(b).every((s) => rules.some((a) => grantsSingle(a, s)));
 }
 
 export interface RoleRights {
@@ -44,7 +79,7 @@ export function roleRights(p: EffectivePolicy): RoleRights {
   const perms = Object.fromEntries(names.map((n) => [n, atoms(rolePermissions(n, roles[n]))]));
   const universe = new Map<string, Permission>();
   for (const n of names) for (const a of perms[n]!) for (const s of describePermissions([a])) if (!universe.has(s)) universe.set(s, a);
-  const grants = (n: string, a: Permission) => perms[n]!.some((x) => covers(x, a));
+  const grants = (n: string, a: Permission) => covers(perms[n]!, a);
   const rows = [...universe].map(([text, a]) => ({ text, by: names.map((n) => grants(n, a)) }));
   return {
     names,
