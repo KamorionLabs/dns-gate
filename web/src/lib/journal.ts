@@ -72,3 +72,8 @@ export function isRead(e: AuditEntry): boolean {
   if (e.decision !== 'allow' || e.changes?.length) return false;
   return READ_ACTIONS.has(e.action) || /^(mcp\.)?(get|list|search)[A-Z_]/.test(e.action);
 }
+
+/** Whether an entry only reports a drift the gate detected: nothing was applied. */
+export function isDrift(e: AuditEntry): boolean {
+  return e.decision === 'allow' && !!e.changes?.length && e.changes.every((c) => c.op === 'taint');
+}

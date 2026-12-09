@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { AuditEntry } from '../../lib/types';
   import { actionLabel, decisionLabel, opLabel, reasonLabel } from '../../lib/labels';
-  import { mergeTypeChanges } from '../../lib/journal';
+  import { isDrift, mergeTypeChanges } from '../../lib/journal';
   import { router, zoneHref } from '../../lib/router.svelte';
   import { typeLabel } from '../../lib/forwards';
   import { api } from '../../lib/api';
@@ -18,6 +18,8 @@
   // One journal entry in the Kamorion look: what, who and when, the change, and its outcome.
   let { entry }: { entry: AuditEntry } = $props();
   const applied = $derived(entry.decision === 'allow');
+  // A detected drift is recorded as allowed, but the gate wrote nothing.
+  const drift = $derived(isDrift(entry));
   const changes = $derived(mergeTypeChanges(entry.changes ?? []));
   const single = $derived(changes.length === 1 ? changes[0] : undefined);
   const kind = $derived(applied && single ? opLabel[single.op] : actionLabel(entry.action));
@@ -78,7 +80,11 @@
         <Icon name="undo" size={14} />{busy ? t('Loading…') : t('Revert the change')}
       </button>
     {/if}
-    <span class="pill {entry.decision}">{#if applied}<i class="dot" aria-hidden="true"></i>{/if}{decisionLabel[entry.decision]}</span>
+    {#if drift}
+      <span class="pill drift">{t('Detected')}</span>
+    {:else}
+      <span class="pill {entry.decision}">{#if applied}<i class="dot" aria-hidden="true"></i>{/if}{decisionLabel[entry.decision]}</span>
+    {/if}
   </div>
 
   {#if changes.length}
@@ -193,6 +199,10 @@
   .pill.deny {
     background: var(--brass-wash);
     color: var(--brass);
+  }
+  .pill.drift {
+    background: var(--wax-wash);
+    color: var(--wax);
   }
   .pill.error {
     background: var(--wax-wash);

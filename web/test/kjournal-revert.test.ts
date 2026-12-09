@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inverse, revertable } from '../src/components/kjournal/revert.ts';
+import { isDrift } from '../src/lib/journal.ts';
 import type { AuditEntry, RRset } from '../src/lib/types.ts';
 
 const actor = { subject: 'alice@example.com', category: 'human' } as AuditEntry['actor'];
@@ -37,4 +38,12 @@ test('the inverse is staged against the zone as it is now', () => {
   // a later change to any record set blocks the revert
   assert.equal(inverse(e, [rr('www', 'A', 600, ['3.3.3.3']), api]), null);
   assert.equal(inverse(e, [www, api, rr('old', 'TXT', 60, ['"w"'])]), null);
+});
+
+test('a detected drift is not shown as applied', () => {
+  const taint = entry([{ op: 'taint', host: 'shop', type: 'CNAME', old_ttl: 600, old_values: ['a.'], new_ttl: 600, new_values: ['b.'] }]);
+  assert.equal(isDrift(taint), true);
+  assert.equal(revertable(taint), false);
+  assert.equal(isDrift(entry([{ op: 'update', host: 'shop', type: 'CNAME', old_ttl: 600, old_values: ['a.'], new_ttl: 600, new_values: ['b.'] }])), false);
+  assert.equal(isDrift(entry([{ op: 'taint', host: 'shop', type: 'CNAME' }], 'deny')), false);
 });
