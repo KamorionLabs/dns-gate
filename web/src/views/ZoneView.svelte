@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { rememberZone } from '../lib/look.svelte';
+  import { look, rememberZone } from '../lib/look.svelte';
+  import KebabMenu, { type MenuItem } from '../components/KebabMenu.svelte';
+  import StatusBadge from '../components/StatusBadge.svelte';
   import { untrack } from 'svelte';
   import { api, onBeforeReauth } from '../lib/api';
   import type { AdoptResult, HTTPSRedirect, Me, RRset, RRsetRef, Status, Tombstone, Transfer, ZoneInventory } from '../lib/types';
@@ -253,7 +255,8 @@
   // decide (attention, then managed, then all) and the URL is updated.
   const statusKeys = ['all', 'attention', 'managed', 'tainted', 'pending', 'foreign'] as const;
   type StatusKey = (typeof statusKeys)[number];
-  const defaultStatus = $derived<StatusKey>(attentionCount > 0 ? 'attention' : (counts.managed ?? 0) > 0 ? 'managed' : 'all');
+  // Kamorion: a zone opens on all its records; the drift stays one tab away.
+  const defaultStatus = $derived<StatusKey>(look.brand === 'kamorion' ? 'all' : attentionCount > 0 ? 'attention' : (counts.managed ?? 0) > 0 ? 'managed' : 'all');
   const rawStatus = $derived(router.params.get('status') ?? '');
   const statusF = $derived<StatusKey>((statusKeys as readonly string[]).includes(rawStatus) ? (rawStatus as StatusKey) : defaultStatus);
   $effect(() => {
@@ -371,8 +374,54 @@
   });
   const access = $derived(policyState.data ? whoCanDoWhat(policyState.data, [zone])[0] : undefined);
   const stop = (e: Event) => e.stopPropagation();
+
+  // Kamorion look: header, card and a ⋯ menu per row; the ledger look is unchanged.
+  const kam = $derived(look.brand === 'kamorion');
+  // A click in a row's menu or info tip stays there instead of opening the row.
+  const rowClick = (e: MouseEvent, r: RRset) => {
+    if (!(e.target instanceof Element && e.target.closest('.kebab, .infotip'))) open(r);
+  };
+  /** Actions of one row that the console already runs; one the user may not run stays, disabled, with why. */
+  function rowMenu(r: RRset): MenuItem[] {
+    const st = stagedFor(staged, r.host, r.type);
+    const v = verdict(r);
+    const no = (ok: boolean, why: string) => (ok ? {} : { disabled: true, hint: why });
+    const items: MenuItem[] = [{ label: t('Details'), onclick: () => router.setParams({ rr: keyOf(r) }, true) }];
+    if (owned(r)) items.push({ label: t('Edit'), onclick: () => edit(r), ...no(v.ok && st?.kind !== 'delete', v.ok ? t('Will be deleted') : v.text) });
+    if (st) items.push({ label: t('Undo'), onclick: () => undo(keyOf(r)) });
+    if (r.status === 'foreign') {
+      const why = !adoptAllowed
+        ? adoptWhyNot
+        : r.protected
+          ? t('Protected by the base policy: it cannot be adopted.')
+          : r.type === 'SOA' || r.read_only
+            ? t('Managed by the DNS provider: it cannot be adopted.')
+            : '';
+      items.push({ label: t('Adopt'), onclick: () => adoptOne(r), ...no(!why, why) });
+    }
+    if (pickable(r)) items.push({ label: t('Transfer…'), onclick: () => transferOne(r), ...no(transferGate.ok, transferGate.text) });
+    items.push({ label: t('Copy the name'), onclick: () => void copyName(r) }, { label: t('Zone journal'), href: journalHref({ zone }) });
+    if (owned(r) && !st) items.push({ label: t('Delete'), danger: true, onclick: () => remove(r), ...no(v.ok, v.ok ? '' : v.text) });
+    return items;
+  }
 </script>
 
+{#if kam}
+<header class="khead">
+  <div class="title">
+    <p class="eyebrow">{t('DNS zone')}</p>
+    <h1>{zone}</h1>
+    <p class="lead">
+      {#if inv}
+        <span class="num">{num(rrsets.length)}</span> {t('record sets')}{#if !unmanaged}{' '}· <span class="num">{num(counts.managed ?? 0)}</span> {t('managed by the gate')}{/if}{#if forwardSets.length}{' '}· <span class="num">{num(forwardSets.length)}</span> {t(forwardSets.length === 1 ? 'URL forward' : 'URL forwards')}{/if}{#if provider}{' '}· {providerLabel(provider)}{/if} · {t('synced')} <RelTime iso={inv.last_synced_at} />
+      {:else if !error}{t('loading…')}{/if}
+    </p>
+  </div>
+  {#if canAdd}
+    <button class="btn primary" type="button" onclick={openForm}><Icon name="plus" size={14} />{t('Add a record')}</button>
+  {/if}
+</header>
+{:else}
 <nav class="crumbs" aria-label={t('Breadcrumb')}><a href={href('/')}>{t('Zones')}</a><span aria-hidden="true">/</span></nav>
 
 <header class="head">
@@ -394,6 +443,7 @@
     </div>
   {/if}
 </header>
+{/if}
 
 {#if unmanaged}
   <aside class="unmanaged" aria-label={t('Zone not managed')}>
@@ -419,6 +469,7 @@
 {#if error}
   <div class="empty"><strong>{t('This zone could not be loaded')}</strong>{error}</div>
 {:else}
+  <div class:kcard={kam}>
   <div class="filters">
     <div class="tabs" role="radiogroup" aria-label={t('Filter by status')}>
       {#each tabs as tab (tab.key)}
@@ -437,7 +488,7 @@
       {/each}
     </div>
     <div class="right">
-      {#if canAdd}
+      {#if canAdd && !kam}
         <button class="btn primary" type="button" onclick={openForm}><Icon name="plus" size={14} />{t('Add record')}</button>
       {/if}
       <label class="field search">
@@ -571,7 +622,7 @@
               class:selected={selected === r || (selecting && picked.includes(k)) || (transferring && tpicked.includes(k))}
               class:inert={(selecting && (r.status !== 'foreign' || r.protected)) || (transferring && !pickable(r, transferFrom) && !tpicked.includes(k))}
               tabindex="0"
-              onclick={() => open(r)}
+              onclick={(e) => rowClick(e, r)}
               onkeydown={(e) => rowKey(e, r)}
               aria-label="{fullName(r)} {r.type}, {statusLabel[r.status]}{r.owner ? ', ' + t('owned by {team}', { team: r.owner }) : ''}"
             >
@@ -580,7 +631,7 @@
                   <input type="checkbox" class="pick" checked={picked.includes(k)} onclick={stop} onchange={() => togglePick(r)} aria-label={t('Select {host} {type}', { host: r.host, type: r.type })} />
                 {:else if transferring && (pickable(r, transferFrom) || tpicked.includes(k))}
                   <input type="checkbox" class="pick" checked={tpicked.includes(k)} onclick={stop} onchange={() => toggleTransfer(k)} aria-label={t('Select {host} {type} for a transfer', { host: r.host, type: r.type })} />
-                {:else}
+                {:else if !kam}
                   <Seal status={r.status} title={statusLabel[r.status]} />
                 {/if}
               </td>
@@ -596,6 +647,7 @@
                     <Icon name={copiedKey === k ? 'check' : 'copy'} size={12} />
                   </button>
                 </div>
+                {#if kam}<div class="chips"><StatusBadge status={r.status} tip /></div>{/if}
               </td>
               <td class="c-type"><span class="type mono">{r.type}</span></td>
               <td class="c-values">
@@ -634,7 +686,9 @@
               </td>
               {#if !unmanaged}
                 <td class="c-act">
-                  {#if st}
+                  {#if kam}
+                    {#if !selecting && !transferring}<KebabMenu items={rowMenu(r)} label={t('Actions of {host} {type}', { host: r.host, type: r.type })} />{/if}
+                  {:else if st}
                     <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); undo(k); }} aria-label={t('Undo the staged change of {host} {type}', { host: r.host, type: r.type })}><Icon name="undo" size={13} />{t('Undo')}</button>
                   {:else if owned(r) && v.ok}
                     <span class="acts">
@@ -686,6 +740,7 @@
       <button class="btn" type="button" disabled={page >= pages} onclick={() => goPage(page + 1)}>{t('Next')}</button>
     </nav>
   {/if}
+  </div>
 
   {#if showForwards}
     <ForwardsSection
@@ -1210,6 +1265,7 @@
   }
   .c-ttl {
     color: var(--ink-3);
+    white-space: nowrap;
   }
   .name {
     display: flex;
@@ -1585,6 +1641,110 @@
   .tray .pending .x:hover {
     color: var(--ink);
   }
+  /* Kamorion look (look.brand === 'kamorion'): header, one card for filters and table. */
+  .khead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s3) var(--s6);
+    margin-bottom: var(--s5);
+  }
+  .khead .eyebrow {
+    margin: 0 0 var(--s1);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .khead h1 {
+    color: var(--seal-ink);
+  }
+  .khead .lead {
+    margin: var(--s1) 0 0;
+    color: var(--ink-3);
+  }
+  .kcard {
+    margin-bottom: var(--s5);
+    padding-top: var(--s5);
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+    box-shadow: var(--lift);
+  }
+  .kcard .filters {
+    padding: 0 var(--s5);
+    margin-bottom: var(--s4);
+  }
+  .kcard .note {
+    margin: 0 var(--s5) var(--s3);
+  }
+  /* visible overflow: the row menus open past the last rows */
+  .kcard .sheet {
+    border: 0;
+    border-top: 1px solid var(--rule-soft);
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  .kcard table {
+    min-width: 0;
+  }
+  .kcard .w-act {
+    width: 60px;
+  }
+  .kcard th {
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-bottom-color: var(--rule-soft);
+  }
+  .kcard td {
+    padding: 14px 16px;
+    vertical-align: middle;
+  }
+  .kcard .w-seal {
+    width: 40px;
+  }
+  .kcard .c-seal {
+    padding-left: var(--s4);
+    padding-right: 0;
+  }
+  .kcard td.c-act {
+    overflow: visible;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .kcard tbody tr.owned {
+    background: transparent;
+  }
+  .kcard tbody tr.selected,
+  .kcard tbody tr.owned:hover {
+    background: var(--seal-ink-wash);
+  }
+  .kcard .type {
+    display: inline-block;
+    min-width: 46px;
+    padding: 3px 8px;
+    border-radius: var(--r-sm);
+    background: var(--well);
+    font-size: 11.5px;
+    text-align: center;
+  }
+  .kcard .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .kcard .pager {
+    margin-top: 0;
+    padding: var(--s3) var(--s5);
+    border-top: 1px solid var(--rule-soft);
+  }
   @media (max-width: 900px) {
     .search input {
       width: 160px;
@@ -1664,6 +1824,15 @@
     tr.loading,
     tr.none {
       display: block;
+    }
+    .kcard td {
+      padding: 0;
+    }
+    .kcard .c-seal {
+      padding: 0;
+    }
+    .kcard tbody tr {
+      padding: var(--s3) var(--s4);
     }
   }
 </style>

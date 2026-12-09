@@ -410,7 +410,8 @@
     }
     .word .dim,
     .me-name,
-    .demo {
+    .demo,
+    .instance {
       display: none;
     }
   }
@@ -419,6 +420,7 @@
       gap: var(--s2);
     }
     .word,
+    .brand,
     .avatar :global(.icon) {
       display: none;
     }

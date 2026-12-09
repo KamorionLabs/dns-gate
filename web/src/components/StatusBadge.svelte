@@ -1,13 +1,17 @@
 <script lang="ts">
   import type { Status } from '../lib/types';
   import { statusHelp, statusLabel } from '../lib/labels';
+  import { t } from '../lib/i18n';
   import Seal from './Seal.svelte';
-  let { status }: { status: Status } = $props();
+  import InfoTip from './kzone/InfoTip.svelte';
+  // tip: the help shows in an (i) tooltip, reachable by keyboard, instead of the title.
+  let { status, tip = false }: { status: Status; tip?: boolean } = $props();
 </script>
 
-<span class="badge {status}" title={statusHelp[status]}>
+<span class="badge {status}" title={tip ? undefined : statusHelp[status]}>
   <Seal {status} size={13} />
   {statusLabel[status]}
+  {#if tip}<InfoTip text={statusHelp[status]} label={t('About the status {status}', { status: statusLabel[status] })} />{/if}
 </span>
 
 <style>

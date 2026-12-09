@@ -73,6 +73,7 @@
     color: var(--ink);
     cursor: pointer;
     white-space: nowrap;
+    text-align: left;
   }
   .pop a:hover,
   .pop button:hover:not(:disabled),
