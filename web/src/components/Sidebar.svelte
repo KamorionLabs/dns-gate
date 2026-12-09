@@ -3,7 +3,6 @@
   import type { ZoneSummary } from '../lib/types';
   import { router, href, zoneHref, journalHref, teamsHref, policyHref } from '../lib/router.svelte';
   import { inbox } from '../lib/inbox.svelte';
-  import { lastZone } from '../lib/look.svelte';
   import Icon from './Icon.svelte';
   import { t, num } from '../lib/i18n';
 
@@ -25,11 +24,9 @@
   });
 
   const current = $derived(router.route.name === 'zone' ? router.route.zone : null);
-  // "Records" opens the zone in view, else the one opened last, else the largest.
-  const recordsZone = $derived(current ?? (zones.some((z) => z.zone === lastZone()) ? lastZone() : zones[0]?.zone) ?? null);
   const section = $derived(
     router.route.name === 'zone'
-      ? 'records'
+      ? 'zone'
       : router.route.name === 'journal'
         ? 'journal'
         : router.route.name === 'connect'
@@ -46,9 +43,6 @@
   <p class="label">{t('Navigation')}</p>
   <nav>
     <a href={href('/')} aria-current={section === 'home' ? 'page' : undefined}><Icon name="grid" size={15} />{t('Overview')}</a>
-    {#if recordsZone}
-      <a href={zoneHref(recordsZone)} aria-current={section === 'records' ? 'page' : undefined}><Icon name="list" size={15} />{t('Records')}</a>
-    {/if}
     <a href={journalHref()} aria-current={section === 'journal' ? 'page' : undefined}><Icon name="history" size={15} />{t('Activity')}</a>
     <a href={teamsHref()} aria-current={section === 'teams' ? 'page' : undefined}>
       <Icon name="team" size={15} />{t('Teams')}

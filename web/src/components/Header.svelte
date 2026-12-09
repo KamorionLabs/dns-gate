@@ -38,7 +38,7 @@
   const crumbs = $derived.by(() => {
     const root = { label: me?.ui?.instance_name ?? 'DNS Gate', to: href('/') };
     const r = router.route;
-    if (r.name === 'zone') return [root, { label: r.zone, to: zoneHref(r.zone) }, { label: t('Records'), to: zoneHref(r.zone) }];
+    if (r.name === 'zone') return [root, { label: r.zone, to: zoneHref(r.zone) }];
     if (r.name === 'journal') return [root, { label: t('Activity'), to: journalHref() }];
     if (r.name === 'connect') return [root, { label: t('Connect'), to: connectHref() }];
     if (['teams', 'team', 'transfers', 'transfer'].includes(r.name)) return [root, { label: t('Teams'), to: teamsHref() }];

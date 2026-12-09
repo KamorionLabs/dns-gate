@@ -17,7 +17,22 @@ export const kpolicy: Record<string, string> = {
   'Change role': 'Changer de rôle',
   'Open zones': 'Ouvrir des zones',
   'Set by a delegation: changed by its owner, not through revisions': 'Défini par une délégation : modifié par son propriétaire, pas par des révisions',
-  'Set in the configuration file: changed through Git and a redeploy': 'Défini dans le fichier de configuration : modifié par Git et un redéploiement',
+  'Configuration file': 'Fichier de configuration',
+  config: 'config',
+  'Members marked “config” come from the configuration file: they change through Git and a redeploy.':
+    'Les membres marqués « config » viennent du fichier de configuration : ils se changent par Git et un redéploiement.',
+  'This opens a policy proposal: change the role of the bindings of {member} in the draft, and the change applies once the revision is reviewed.':
+    "Ceci ouvre une proposition de droits : changez le rôle des liaisons de {member} dans le brouillon, et la modification s'applique une fois la révision relue.",
+  '{member} cannot reach {zones} yet. This opens a policy proposal: bind it to a role that covers them in the draft, and the change applies once the revision is reviewed.':
+    "{member} n'accède pas encore à {zones}. Ceci ouvre une proposition de droits : liez-le dans le brouillon à un rôle qui couvre ces zones, et la modification s'applique une fois la révision relue.",
+  'every name below the root': 'tous les noms sauf la racine',
+  'the root': 'la racine',
+  'one-label names': 'les noms à un niveau',
+  '{verb} in the other zones': '{verb} dans les autres zones',
+  '{verb} other record types ({types})': '{verb} les autres types ({types})',
+  '{verb} other record types': "{verb} les autres types d'enregistrements",
+  '{verb} at the root': '{verb} à la racine',
+  '{verb} outside these names': '{verb} hors de ces noms',
   'This opens a policy proposal that removes {member} from its roles: you remove its bindings in the draft, and the change applies once the revision is reviewed.':
     "Ceci ouvre une proposition de droits qui retire {member} de ses rôles : vous retirez ses liaisons dans le brouillon, et la modification s'applique une fois la révision relue.",
   Continue: 'Continuer',

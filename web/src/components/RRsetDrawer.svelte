@@ -4,7 +4,7 @@
   import { ApiError } from '../lib/api';
   import LayerTag from './policy/LayerTag.svelte';
   import Matcher from './policy/Matcher.svelte';
-  import { statusHelp } from '../lib/labels';
+  import { needsAttention, statusHelp } from '../lib/labels';
   import { ttl as fmtTTL } from '../lib/format';
   import { journalHref, teamHref } from '../lib/router.svelte';
   import Seal from './Seal.svelte';
@@ -22,6 +22,9 @@
   import { isForward, modeLabel, typeLabel } from '../lib/forwards';
   import type { StagedKind } from '../lib/staging';
   import { t } from '../lib/i18n';
+  import { kamorion } from '../lib/look.svelte';
+  import { identityLabel } from '../lib/identity';
+  import { recordHistory } from '../lib/recordHistory';
 
   let {
     zone,
@@ -119,10 +122,106 @@
       .catch((e: Error) => (hclError = e.message));
   });
 
+  // Kamorion layout: compact top, details folded into collapsible sections.
+  const kam = $derived(kamorion());
+  const MAX_VALUES = 5;
+  const MAX_HISTORY = 5;
+  let allValues = $state(false);
+  const shownValues = $derived(allValues ? rr.values : rr.values.slice(0, MAX_VALUES));
+  const last = $derived(rr.updated_by ? { by: rr.updated_by, at: rr.updated_at } : rr.created_by ? { by: rr.created_by, at: rr.created_at } : null);
+  const lastId = $derived(last ? identityLabel(last.by) : null);
+  const mine = $derived(history ? recordHistory(history, rr.host, rr.type) : null);
+  const canTransfer = $derived(!!ontransfer && !!ownership && !unmanaged && !!(rr.owner || reserved));
+  const tfName = $derived(`${rr.host === '@' ? 'apex' : rr.host}_${rr.type.toLowerCase()}.tf`);
+
   function backdrop(e: MouseEvent) {
     if (e.target === dialog) onclose();
   }
 </script>
+
+{#snippet staged()}
+  <div class="change staged">
+    <p><b>{stagedKind === 'delete' ? t('Staged for deletion.') : t('A change of this record set is staged.')}</b> {t("It is written after you review and apply the zone's changes.")}</p>
+    {#if stagedKind !== 'delete' && onedit}<button class="btn" type="button" onclick={onedit}>{t('Edit the change')}</button>{/if}
+  </div>
+{/snippet}
+
+{#snippet adopt()}
+  {#if !owned && !unmanaged && onadopt && !rr.read_only}
+    <div class="adopt">
+      {#if rr.protected}
+        <p class="dim"><Icon name="lock" size={12} /> {t('Protected by the base policy: it cannot be adopted.')}</p>
+      {:else if canAdopt}
+        <button class="btn primary" type="button" onclick={onadopt}><Seal status="managed" size={13} />{t('Adopt this record set…')}</button>
+        <p class="dim small">{t('Opens the adoption with this record set selected: you choose the owner team and review it before anything changes.')}</p>
+      {:else}
+        <p class="dim">{adoptHint}</p>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- What a forward or an alias points to, in place of values. -->
+{#snippet target()}
+  {#if rr.forward}
+    <section>
+      <h3 class="eyebrow">{t('Redirect')}</h3>
+      <dl class="fwd">
+        <dt>{t('Kind')}</dt><dd>{modeLabel(rr.forward.type)}</dd>
+        <dt>{t('Target URL')}</dt><dd><CopyText text={rr.forward.url} label={t('target URL')} /></dd>
+        {#if rr.forward.title}<dt>{t('Title')}</dt><dd>{rr.forward.title}</dd>{/if}
+        {#if rr.forward.keywords}<dt>{t('Keywords')}</dt><dd>{rr.forward.keywords}</dd>{/if}
+        {#if rr.forward.description}<dt>{t('Description')}</dt><dd>{rr.forward.description}</dd>{/if}
+      </dl>
+      <p class="dim small">{t('Answered by the DNS provider for')} <span class="mono">http://{rr.host === '@' ? zone : `${rr.host}.${zone}`}/</span>{t('; HTTPS needs a redirect subscription on the domain.')}</p>
+    </section>
+  {:else if rr.alias}
+    <section>
+      <h3 class="eyebrow">{t('Alias target')}</h3>
+      <ul class="values">
+        <li><CopyText text={rr.alias.target} label={t('alias target')} /></li>
+      </ul>
+      <p class="dim small">{t('Hosted zone')} <span class="mono">{rr.alias.hosted_zone_id}</span> · {rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}</p>
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet whoCanBody()}
+  {#if !whoCan}
+    <div class="skeleton line"></div>
+  {:else if whoCan.protected}
+    <p class="who-prot"><Icon name="lock" size={14} /> {t('Protected by the base policy: no role can change it through the gate.')}</p>
+  {:else if whoCan.entries.length === 0}
+    <p class="dim">{t('No binding grants write on this record set.')}</p>
+  {:else}
+    <ul class="whocan">
+      {#each whoCan.entries as w, i (i)}
+        <li>
+          <div class="wc-head">
+            <span class="mono wc-role">{w.role}</span><span class="dim">@</span><span class="wc-team" title={w.team_from ? teamFromText(w.team_from) : undefined}>{teamLabel(w.team, w.team_from)}</span>
+            <LayerTag layer={w.layer} />
+          </div>
+          <div class="wc-who">
+            {#each w.groups ?? [] as g (g)}<span class="wc-grp mono">{g}</span>{/each}
+            {#each w.subjects ?? [] as m, k (k)}<Matcher {m} />{/each}
+            {#each w.virtual_keys ?? [] as kid (kid)}<span class="wc-key mono"><Icon name="key" size={12} />{kid}</span>{/each}
+          </div>
+        </li>
+      {/each}
+    </ul>
+    {#if rr.owner}<p class="dim small">{t('Ownership still applies: only team')} <b>{rr.owner}</b> {t('can modify it once created.')}</p>{/if}
+  {/if}
+{/snippet}
+
+{#snippet tfBody()}
+  {#if hclError}
+    <p class="dim">{hclError}</p>
+  {:else if hcl}
+    <HclBlock {hcl} filename={tfName} />
+  {:else}
+    <div class="skeleton line"></div>
+  {/if}
+{/snippet}
 
 <dialog bind:this={dialog} class="drawer" aria-labelledby="rr-title" onclose={onclose} onclick={backdrop}>
   <div class="panel" bind:this={panel} tabindex="-1">
@@ -143,13 +242,106 @@
     </header>
 
     <div class="scroll">
+      {#if kam}
+        {#if needsAttention(rr.status)}<p class="help {rr.status}">{statusHelp[rr.status]}</p>{/if}
+
+        {#if rr.forward || rr.alias}
+          {@render target()}
+        {:else}
+          <section>
+            <h3 class="eyebrow">{t('Values')}</h3>
+            <ul class="values">
+              {#each shownValues as v (v)}<li><CopyText text={v} label={t('value')} /></li>{/each}
+            </ul>
+            {#if rr.values.length > MAX_VALUES}
+              <button class="btn quiet small more-values" type="button" aria-expanded={allValues} onclick={() => (allValues = !allValues)}>
+                {allValues ? t('Show less') : t('+ {n} more values', { n: rr.values.length - MAX_VALUES })}
+              </button>
+            {/if}
+          </section>
+        {/if}
+
+        <dl class="kfacts">
+          {#if !isFwd}<div><dt class="eyebrow">TTL</dt><dd class="num">{fmtTTL(rr.ttl)}</dd></div>{/if}
+          <div>
+            <dt class="eyebrow">{t('Owner team')}</dt>
+            <dd>{#if rr.owner}<a class="team" href={teamHref(rr.owner)}>{rr.owner}</a> {#if ownership?.mine}<span class="dim small">{t('your team')}</span>{/if}{:else}<span class="dim">—</span>{/if}</dd>
+          </div>
+          {#if last && lastId}
+            <div><dt class="eyebrow">{t('Last change')}</dt><dd title={lastId.full}>{lastId.label} · <RelTime iso={last.at} /></dd></div>
+          {/if}
+          {#if rr.expires_at}
+            <div><dt class="eyebrow">{t('Expires')}</dt><dd class="expire"><Icon name="clock" size={14} /> <RelTime iso={rr.expires_at} /></dd></div>
+          {/if}
+        </dl>
+
+        {#if stagedKind}{@render staged()}{/if}
+        {#if (!stagedKind && writable && (onedit || ondelete)) || canTransfer}
+          <div class="kactions">
+            {#if !stagedKind && writable && onedit}<button class="btn primary" type="button" title={t('Changes are staged first, then reviewed and applied together.')} onclick={onedit}>{t('Edit…')}</button>{/if}
+            {#if canTransfer}<button class="btn" type="button" onclick={ontransfer}><Icon name="transfer" size={14} />{ownership?.mine ? t('Transfer…') : t('Request a transfer…')}</button>{/if}
+            {#if !stagedKind && writable && ondelete}<button class="btn danger" type="button" onclick={ondelete}><Icon name="trash" size={14} />{t('Delete')}</button>{/if}
+          </div>
+        {/if}
+        {#if !stagedKind && !(writable && (onedit || ondelete)) && readOnlyWhy && !unmanaged && (owned || rr.read_only || rr.alias)}
+          <p class="ro-why"><Icon name="lock" size={13} /> {ownership && rr.owner && !ownership.mine ? ownership.text : readOnlyWhy}</p>
+        {/if}
+        {@render adopt()}
+
+        <div class="ksections">
+          {#if !unmanaged && !isFwd && canCheckPropagation}
+            <details class="ksec">
+              <summary><span class="kname">{t('Propagation')}</span><span class="khint">{t('Name servers and public resolvers')}</span></summary>
+              <div class="kbody"><PropagationPanel {zone} host={rr.host} type={rr.type} /></div>
+            </details>
+          {/if}
+
+          {#if !whoCanHidden}
+            <details class="ksec">
+              <summary>
+                <span class="kname">{t('Who can change it')}</span>
+                <span class="khint">{#if !whoCan}…{:else if whoCan.protected}{t('protected')}{:else if whoCan.entries.length === 1}{t('1 role')}{:else}{t('{n} roles', { n: whoCan.entries.length })}{/if}</span>
+              </summary>
+              <div class="kbody">{@render whoCanBody()}</div>
+            </details>
+          {/if}
+
+          <details class="ksec">
+            <summary>
+              <span class="kname">{t('History')}</span>
+              <span class="khint">{#if historyError}—{:else if !mine}…{:else if mine.length === 1}{t('1 change')}{:else}{t('{n} changes', { n: mine.length })}{/if}</span>
+            </summary>
+            <div class="kbody">
+              {#if historyError}
+                <p class="dim">{historyError}</p>
+              {:else if !mine}
+                <div class="skeleton line"></div>
+              {:else if mine.length === 0}
+                <p class="dim">{t('No gate activity on this record set.')}</p>
+              {:else}
+                <div class="history">
+                  {#each mine.slice(0, MAX_HISTORY) as e (e.request_id)}<AuditItem entry={e} compact />{/each}
+                </div>
+              {/if}
+              <div class="hist-foot">
+                {#if rr.last_request_id}<span class="dim small">{t('Last request')} <CopyText text={rr.last_request_id} label={t('request id')} /></span>{/if}
+                <a href={journalHref({ zone })} class="more">{t('Zone journal')} <Icon name="arrow" size={12} /></a>
+              </div>
+            </div>
+          </details>
+
+          {#if owned && !unmanaged && rr.status !== 'missing'}
+            <details class="ksec">
+              <summary><span class="kname">Terraform</span><span class="khint mono">{tfName}</span></summary>
+              <div class="kbody">{@render tfBody()}</div>
+            </details>
+          {/if}
+        </div>
+      {:else}
       <p class="help {rr.status}">{statusHelp[rr.status]}</p>
 
       {#if stagedKind}
-        <div class="change staged">
-          <p><b>{stagedKind === 'delete' ? t('Staged for deletion.') : t('A change of this record set is staged.')}</b> {t("It is written after you review and apply the zone's changes.")}</p>
-          {#if stagedKind !== 'delete' && onedit}<button class="btn" type="button" onclick={onedit}>{t('Edit the change')}</button>{/if}
-        </div>
+        {@render staged()}
       {:else if writable && (onedit || ondelete)}
         <div class="change">
           {#if onedit}<button class="btn primary" type="button" onclick={onedit}>{t('Edit…')}</button>{/if}
@@ -160,39 +352,10 @@
         <p class="ro-why"><Icon name="lock" size={13} /> {ownership && rr.owner && !ownership.mine ? ownership.text : readOnlyWhy}</p>
       {/if}
 
-      {#if !owned && !unmanaged && onadopt && !rr.read_only}
-        <div class="adopt">
-          {#if rr.protected}
-            <p class="dim"><Icon name="lock" size={12} /> {t('Protected by the base policy: it cannot be adopted.')}</p>
-          {:else if canAdopt}
-            <button class="btn primary" type="button" onclick={onadopt}><Seal status="managed" size={13} />{t('Adopt this record set…')}</button>
-            <p class="dim small">{t('Opens the adoption with this record set selected: you choose the owner team and review it before anything changes.')}</p>
-          {:else}
-            <p class="dim">{adoptHint}</p>
-          {/if}
-        </div>
-      {/if}
+      {@render adopt()}
 
-      {#if rr.forward}
-        <section>
-          <h3 class="eyebrow">{t('Redirect')}</h3>
-          <dl class="fwd">
-            <dt>{t('Kind')}</dt><dd>{modeLabel(rr.forward.type)}</dd>
-            <dt>{t('Target URL')}</dt><dd><CopyText text={rr.forward.url} label={t('target URL')} /></dd>
-            {#if rr.forward.title}<dt>{t('Title')}</dt><dd>{rr.forward.title}</dd>{/if}
-            {#if rr.forward.keywords}<dt>{t('Keywords')}</dt><dd>{rr.forward.keywords}</dd>{/if}
-            {#if rr.forward.description}<dt>{t('Description')}</dt><dd>{rr.forward.description}</dd>{/if}
-          </dl>
-          <p class="dim small">{t('Answered by the DNS provider for')} <span class="mono">http://{rr.host === '@' ? zone : `${rr.host}.${zone}`}/</span>{t('; HTTPS needs a redirect subscription on the domain.')}</p>
-        </section>
-      {:else if rr.alias}
-        <section>
-          <h3 class="eyebrow">{t('Alias target')}</h3>
-          <ul class="values">
-            <li><CopyText text={rr.alias.target} label={t('alias target')} /></li>
-          </ul>
-          <p class="dim small">{t('Hosted zone')} <span class="mono">{rr.alias.hosted_zone_id}</span> · {rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}</p>
-        </section>
+      {#if rr.forward || rr.alias}
+        {@render target()}
       {:else}
         <section>
           <h3 class="eyebrow">{t('Values')}</h3>
@@ -264,43 +427,14 @@
       {#if !whoCanHidden}
         <section>
           <h3 class="eyebrow">{isFwd ? t('Who can change this forward') : t('Who can change this record')}</h3>
-          {#if !whoCan}
-            <div class="skeleton line"></div>
-          {:else if whoCan.protected}
-            <p class="who-prot"><Icon name="lock" size={14} /> {t('Protected by the base policy: no role can change it through the gate.')}</p>
-          {:else if whoCan.entries.length === 0}
-            <p class="dim">{t('No binding grants write on this record set.')}</p>
-          {:else}
-            <ul class="whocan">
-              {#each whoCan.entries as w, i (i)}
-                <li>
-                  <div class="wc-head">
-                    <span class="mono wc-role">{w.role}</span><span class="dim">@</span><span class="wc-team" title={w.team_from ? teamFromText(w.team_from) : undefined}>{teamLabel(w.team, w.team_from)}</span>
-                    <LayerTag layer={w.layer} />
-                  </div>
-                  <div class="wc-who">
-                    {#each w.groups ?? [] as g (g)}<span class="wc-grp mono">{g}</span>{/each}
-                    {#each w.subjects ?? [] as m, k (k)}<Matcher {m} />{/each}
-                    {#each w.virtual_keys ?? [] as kid (kid)}<span class="wc-key mono"><Icon name="key" size={12} />{kid}</span>{/each}
-                  </div>
-                </li>
-              {/each}
-            </ul>
-            {#if rr.owner}<p class="dim small">{t('Ownership still applies: only team')} <b>{rr.owner}</b> {t('can modify it once created.')}</p>{/if}
-          {/if}
+          {@render whoCanBody()}
         </section>
       {/if}
 
       {#if owned && !unmanaged && rr.status !== 'missing'}
         <section>
           <h3 class="eyebrow">Terraform</h3>
-          {#if hclError}
-            <p class="dim">{hclError}</p>
-          {:else if hcl}
-            <HclBlock {hcl} filename="{rr.host === '@' ? 'apex' : rr.host}_{rr.type.toLowerCase()}.tf" />
-          {:else}
-            <div class="skeleton line"></div>
-          {/if}
+          {@render tfBody()}
         </section>
       {/if}
 
@@ -322,6 +456,7 @@
           </div>
         {/if}
       </section>
+      {/if}
     </div>
   </div>
 </dialog>
@@ -744,5 +879,93 @@
     .facts {
       grid-template-columns: 1fr;
     }
+  }
+  /* Kamorion layout: one facts row, one actions row, collapsible sections. */
+  :global(:root[data-brand='kamorion']) .kfacts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, auto));
+    justify-content: start;
+    gap: var(--s2) var(--s6);
+    margin: 0;
+  }
+  :global(:root[data-brand='kamorion']) .kfacts div {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    min-width: 0;
+  }
+  :global(:root[data-brand='kamorion']) .kfacts dd {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :global(:root[data-brand='kamorion']) .kactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+  :global(:root[data-brand='kamorion']) .more-values {
+    justify-self: start;
+  }
+  :global(:root[data-brand='kamorion']) .ksections {
+    display: grid;
+    border-top: 1px solid var(--rule-soft);
+  }
+  :global(:root[data-brand='kamorion']) .ksec {
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  :global(:root[data-brand='kamorion']) .ksec summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    padding: var(--s3) 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  :global(:root[data-brand='kamorion']) .ksec summary::-webkit-details-marker {
+    display: none;
+  }
+  :global(:root[data-brand='kamorion']) .ksec summary::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--ink-3);
+    border-bottom: 1.5px solid var(--ink-3);
+    transform: translateY(-2px) rotate(-45deg);
+    transition: transform 150ms var(--ease-out);
+  }
+  :global(:root[data-brand='kamorion']) .ksec[open] summary::before {
+    transform: translateY(-3px) rotate(45deg);
+  }
+  :global(:root[data-brand='kamorion']) .kname {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  :global(:root[data-brand='kamorion']) .khint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  :global(:root[data-brand='kamorion']) .kbody {
+    display: grid;
+    gap: var(--s2);
+    padding: 0 0 var(--s4);
+  }
+  :global(:root[data-brand='kamorion']) .hist-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s2);
+  }
+  :global(:root[data-brand='kamorion']) .btn.small {
+    height: 26px;
+    padding: 0 var(--s2);
+    font-size: 12px;
   }
 </style>

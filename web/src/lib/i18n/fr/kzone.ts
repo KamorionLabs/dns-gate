@@ -23,4 +23,10 @@ export const kzone: Record<string, string> = {
   'deleted outside the gate': 'supprimé hors gate',
   protected: 'protégé',
   pending: 'en attente',
+  'Who can change it': 'Qui peut le modifier',
+  '1 role': '1 rôle',
+  '{n} roles': '{n} rôles',
+  '1 change': '1 changement',
+  '{n} changes': '{n} changements',
+  'Name servers and public resolvers': 'Serveurs de la zone et résolveurs publics',
 };
