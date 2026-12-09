@@ -15,6 +15,7 @@
   import { teamFromText } from '../lib/team';
   import type { DelegatedOwner } from '../lib/types';
   import SimpleAccess from '../components/policy/SimpleAccess.svelte';
+  import { t } from '../lib/i18n';
 
   // Simple view by default; the expert view lists every layer and object.
   const VIEW_KEY = 'dns-gate.policy.view';
@@ -74,167 +75,167 @@
   ] as const;
 </script>
 
-<PolicyFrame tab="overview" title="Who may change what">
+<PolicyFrame tab="overview" title={t('Who may change what')}>
   {#snippet children(p)}
     {@const L = layered(p)}
     {@const zones = [...new Set([...p.base.zones, ...(p.managed?.zones ?? [])])].sort()}
-    <div class="viewswitch" role="group" aria-label="View">
-      <button type="button" aria-pressed={view === 'simple'} onclick={() => setView('simple')}>Simple</button>
-      <button type="button" aria-pressed={view === 'expert'} onclick={() => setView('expert')}>Expert</button>
+    <div class="viewswitch" role="group" aria-label={t('View')}>
+      <button type="button" aria-pressed={view === 'simple'} onclick={() => setView('simple')}>{t('Simple')}</button>
+      <button type="button" aria-pressed={view === 'expert'} onclick={() => setView('expert')}>{t('Expert')}</button>
     </div>
     {#if view === 'simple'}
       <SimpleAccess policy={p} {zones} />
     {:else}
     <div class="page">
-      <aside class="toc" aria-label="On this page">
-        {#each sections as [id, label] (id)}<a href={'#/policy'} onclick={(e) => { e.preventDefault(); document.getElementById('sec-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</a>{/each}
+      <aside class="toc" aria-label={t('On this page')}>
+        {#each sections as [id, label] (id)}<a href={'#/policy'} onclick={(e) => { e.preventDefault(); document.getElementById('sec-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{t(label)}</a>{/each}
       </aside>
 
       <div class="content">
         <section id="sec-layers" class="layers">
           <article class="layer base">
-            <header><Icon name="lock" size={16} /><h2>Base layer</h2><LayerTag layer="base" /></header>
-            <p class="lead">Loaded from the configuration file. Changes go through Git and a redeploy, never through this console. Issuers, protected records, bounds and every policy.* grant live here.</p>
+            <header><Icon name="lock" size={16} /><h2>{t('Base layer')}</h2><LayerTag layer="base" /></header>
+            <p class="lead">{t('Loaded from the configuration file. Changes go through Git and a redeploy, never through this console. Issuers, protected records, bounds and every policy.* grant live here.')}</p>
             <dl>
-              <dt>Config hash</dt><dd><CopyText text={p.base.config_hash.replace(/^sha256:/, '').slice(0, 16)} label="config hash" /></dd>
-              <dt>Loaded</dt><dd><RelTime iso={p.base.loaded_at} /></dd>
-              <dt>Zones</dt><dd class="mono">{p.base.zones.join(', ') || 'none'}</dd>
+              <dt>{t('Config hash')}</dt><dd><CopyText text={p.base.config_hash.replace(/^sha256:/, '').slice(0, 16)} label={t('config hash')} /></dd>
+              <dt>{t('Loaded')}</dt><dd><RelTime iso={p.base.loaded_at} /></dd>
+              <dt>{t('Zones')}</dt><dd class="mono">{p.base.zones.join(', ') || t('none')}</dd>
             </dl>
           </article>
           <article class="layer managed">
-            <header><Icon name="shield" size={16} /><h2>Managed layer</h2>{#if p.active}<LayerTag layer="managed" rev={p.active.id} />{/if}</header>
+            <header><Icon name="shield" size={16} /><h2>{t('Managed layer')}</h2>{#if p.active}<LayerTag layer="managed" rev={p.active.id} />{/if}</header>
             {#if p.active}
               <p class="lead">“{p.active.comment}”</p>
               <dl>
-                <dt>Proposed by</dt><dd><ActorChip actor={p.active.author} /> <RelTime iso={p.active.created_at} /></dd>
-                {#if p.active.activated_by}<dt>Activated by</dt><dd><ActorChip actor={p.active.activated_by} /> <RelTime iso={p.active.activated_at} /></dd>{/if}
-                <dt>Revision</dt><dd><a class="rev mono" href={proposalHref(p.active.id)}>{p.active.id} <Icon name="arrow" size={12} /></a></dd>
-                {#if p.managed?.zones?.length}<dt>Zones</dt><dd class="mono">{p.managed.zones.join(', ')}</dd>{/if}
+                <dt>{t('Proposed by')}</dt><dd><ActorChip actor={p.active.author} /> <RelTime iso={p.active.created_at} /></dd>
+                {#if p.active.activated_by}<dt>{t('Activated by')}</dt><dd><ActorChip actor={p.active.activated_by} /> <RelTime iso={p.active.activated_at} /></dd>{/if}
+                <dt>{t('Revision')}</dt><dd><a class="rev mono" href={proposalHref(p.active.id)}>{p.active.id} <Icon name="arrow" size={12} /></a></dd>
+                {#if p.managed?.zones?.length}<dt>{t('Zones')}</dt><dd class="mono">{p.managed.zones.join(', ')}</dd>{/if}
               </dl>
             {:else}
-              <p class="lead">No managed revision is active: only the base layer applies.</p>
+              <p class="lead">{t('No managed revision is active: only the base layer applies.')}</p>
             {/if}
           </article>
         </section>
 
         <section id="sec-zones">
-          <h2 class="sec">Managed zones <span class="count num">{p.base.zones.length + (p.managed?.zones?.length ?? 0)}</span></h2>
-          <p class="hint">Only these zones can be written through the gate. Base zones come from the configuration file; the managed layer can add zones of the account, within the bounds.</p>
+          <h2 class="sec">{t('Managed zones')} <span class="count num">{p.base.zones.length + (p.managed?.zones?.length ?? 0)}</span></h2>
+          <p class="hint">{t('Only these zones can be written through the gate. Base zones come from the configuration file; the managed layer can add zones of the account, within the bounds.')}</p>
           <div class="bounds">
-            <div><span class="eyebrow">Base <LayerTag layer="base" /></span><div class="chips">{#each p.base.zones as z (z)}<span class="chip mono">{z}</span>{:else}<span class="dim">none</span>{/each}</div></div>
-            <div><span class="eyebrow">Managed {#if p.active}<LayerTag layer="managed" rev={p.active.id} />{/if}</span><div class="chips">{#each p.managed?.zones ?? [] as z (z)}<span class="chip mono">{z}</span>{:else}<span class="dim">none</span>{/each}</div></div>
+            <div><span class="eyebrow">{t('Base')} <LayerTag layer="base" /></span><div class="chips">{#each p.base.zones as z (z)}<span class="chip mono">{z}</span>{:else}<span class="dim">{t('none')}</span>{/each}</div></div>
+            <div><span class="eyebrow">{t('Managed')} {#if p.active}<LayerTag layer="managed" rev={p.active.id} />{/if}</span><div class="chips">{#each p.managed?.zones ?? [] as z (z)}<span class="chip mono">{z}</span>{:else}<span class="dim">{t('none')}</span>{/each}</div></div>
           </div>
           {#if p.base.zones_discovery}
             {@const d = p.base.zones_discovery}
             <div class="discovery">
-              <span class="eyebrow">Zone discovery <LayerTag layer="base" /></span>
+              <span class="eyebrow">{t('Zone discovery')} <LayerTag layer="base" /></span>
               {#if d.enabled}
                 <p>
-                  {#if d.loaded}<span class="num">{d.count}</span> {d.count === 1 ? 'zone' : 'zones'} found in the account{#if d.last_refresh_at}, listed <RelTime iso={d.last_refresh_at} />{/if}.{:else}Not listed yet.{/if}
-                  Refreshed every {humanDuration(d.refresh)}. Zones found but not managed are shown read-only on the zones page.
+                  {#if d.loaded}<span class="num">{d.count}</span> {d.count === 1 ? t('zone found in the account') : t('zones found in the account')}{#if d.last_refresh_at}{t(', listed')} <RelTime iso={d.last_refresh_at} />{/if}.{:else}{t('Not listed yet.')}{/if}
+                  {t('Refreshed every {duration}. Zones found but not managed are shown read-only on the zones page.', { duration: humanDuration(d.refresh) })}
                 </p>
                 <dl>
                   <dt>include</dt><dd class="mono">{d.include.join(', ') || '*'}</dd>
                   {#if d.exclude.length}<dt>exclude</dt><dd class="mono">{d.exclude.join(', ')}</dd>{/if}
                 </dl>
-                {#if d.error}<p class="derr"><Icon name="alert" size={12} /> Last listing failed: {d.error}</p>{/if}
+                {#if d.error}<p class="derr"><Icon name="alert" size={12} /> {t('Last listing failed: {error}', { error: d.error })}</p>{/if}
               {:else}
-                <p class="dim">Disabled: only the zones above are visible, and the managed layer cannot add zones.</p>
+                <p class="dim">{t('Disabled: only the zones above are visible, and the managed layer cannot add zones.')}</p>
               {/if}
             </div>
           {/if}
         </section>
 
         <section id="sec-who">
-          <h2 class="sec">Who can do what <span class="count num">{zones.length} {zones.length === 1 ? 'zone' : 'zones'}</span></h2>
-          <p class="hint">Per managed zone, the teams that can act there, who they are and what they may do, from the roles of every binding. Ownership still applies: a team only changes the records it owns.</p>
+          <h2 class="sec">{t('Who can do what')} <span class="count num">{t(zones.length === 1 ? '{n} zone' : '{n} zones', { n: zones.length })}</span></h2>
+          <p class="hint">{t('Per managed zone, the teams that can act there, who they are and what they may do, from the roles of every binding. Ownership still applies: a team only changes the records it owns.')}</p>
           <div class="who-grid">
             {#each whoCanDoWhat(p, zones) as a (a.zone)}<ZoneAccessView access={a} />{/each}
           </div>
         </section>
 
         <section id="sec-bindings">
-          <h2 class="sec">Bindings <span class="count num">{L.b.length}</span></h2>
-          <p class="hint">A binding grants a role, acting for a team, to groups or subjects. The team owns what it creates.</p>
+          <h2 class="sec">{t('Bindings')} <span class="count num">{L.b.length}</span></h2>
+          <p class="hint">{t('A binding grants a role, acting for a team, to groups or subjects. The team owns what it creates.')}</p>
           <DocItems kind="bindings" bindings={L.b} roleDefs={rolesOf(p)} />
         </section>
 
         <section id="sec-delegations">
-          <h2 class="sec">Delegations <LayerTag layer="base" /> <span class="count num">{p.base.delegations?.length ?? 0}</span></h2>
-          <p class="hint">A delegation lets a trusted identity, typically the pipeline that creates other pipelines, manage its own roles and bindings within the limits below. Its changes apply at once and show here with a <span class="mono">delegated</span> tag; they are not edited through revisions.</p>
+          <h2 class="sec">{t('Delegations')} <LayerTag layer="base" /> <span class="count num">{p.base.delegations?.length ?? 0}</span></h2>
+          <p class="hint">{t('A delegation lets a trusted identity, typically the pipeline that creates other pipelines, manage its own roles and bindings within the limits below. Its changes apply at once and show here with a')} <span class="mono">{t('delegated')}</span> {t('tag; they are not edited through revisions.')}</p>
           {#if p.base.delegations?.length}
             <ul class="delegations">
               {#each p.base.delegations as d (d.name)}
                 {@const owned = [...Object.values(p.managed?.delegated?.roles ?? {}), ...Object.values(p.managed?.delegated?.bindings ?? {})].filter((o) => o.owner.delegation === d.name).length}
                 <li>
-                  <div class="dhead"><span class="name mono">{d.name}</span><span class="count num">{owned} / {d.allow.max_objects} objects</span></div>
+                  <div class="dhead"><span class="name mono">{d.name}</span><span class="count num">{t('{owned} / {max} objects', { owned, max: d.allow.max_objects })}</span></div>
                   {#if d.description}<p class="desc">{d.description}</p>{/if}
                   <dl>
-                    <dt>Used by</dt><dd>{#each d.subjects as m, k (k)}<Matcher {m} />{/each}</dd>
-                    <dt>Zones</dt><dd class="chips">{#each d.allow.zones ?? [] as z (z)}<span class="chip mono">{z}</span>{/each}</dd>
-                    {#if d.allow.folders?.length}<dt>Folders</dt><dd class="chips">{#each d.allow.folders as f (f)}<span class="chip mono">{f}</span>{/each}</dd>{/if}
-                    <dt>Actions</dt><dd class="chips">{#each d.allow.actions as a (a)}<span class="chip mono">{a}</span>{/each}</dd>
+                    <dt>{t('Used by')}</dt><dd>{#each d.subjects as m, k (k)}<Matcher {m} />{/each}</dd>
+                    <dt>{t('Zones')}</dt><dd class="chips">{#each d.allow.zones ?? [] as z (z)}<span class="chip mono">{z}</span>{/each}</dd>
+                    {#if d.allow.folders?.length}<dt>{t('Folders')}</dt><dd class="chips">{#each d.allow.folders as f (f)}<span class="chip mono">{f}</span>{/each}</dd>{/if}
+                    <dt>{t('Actions')}</dt><dd class="chips">{#each d.allow.actions as a (a)}<span class="chip mono">{a}</span>{/each}</dd>
                     {#if d.allow.records}
-                      <dt>Records</dt><dd class="mono">{(d.allow.records.hosts ?? []).join(', ') || 'any host'} · {(d.allow.records.types ?? []).join(', ') || 'any type'}</dd>
+                      <dt>{t('Records')}</dt><dd class="mono">{(d.allow.records.hosts ?? []).join(', ') || t('any host')} · {(d.allow.records.types ?? []).join(', ') || t('any type')}</dd>
                     {/if}
-                    <dt>May bind</dt><dd>{#each d.allow.binding_subjects as m, k (k)}<Matcher {m} />{/each}{#each d.allow.groups ?? [] as g (g)}<span class="chip mono">{g}</span>{/each}</dd>
-                    <dt>Teams</dt><dd class="mono">{[...(d.allow.teams.names ?? []), ...(d.allow.teams.from_subject ? [teamFromText(d.allow.teams.from_subject)] : [])].join(' · ')}</dd>
+                    <dt>{t('May bind')}</dt><dd>{#each d.allow.binding_subjects as m, k (k)}<Matcher {m} />{/each}{#each d.allow.groups ?? [] as g (g)}<span class="chip mono">{g}</span>{/each}</dd>
+                    <dt>{t('Teams')}</dt><dd class="mono">{[...(d.allow.teams.names ?? []), ...(d.allow.teams.from_subject ? [teamFromText(d.allow.teams.from_subject)] : [])].join(' · ')}</dd>
                   </dl>
                 </li>
               {/each}
             </ul>
           {:else}
-            <p class="dim">No delegation in the configuration file.</p>
+            <p class="dim">{t('No delegation in the configuration file.')}</p>
           {/if}
         </section>
 
         <section id="sec-groups">
-          <h2 class="sec">Groups <span class="count num">{L.g.length}</span></h2>
+          <h2 class="sec">{t('Groups')} <span class="count num">{L.g.length}</span></h2>
           <DocItems kind="groups" groups={L.g} />
         </section>
 
         <section id="sec-roles">
-          <h2 class="sec">Roles <span class="count num">{L.r.length}</span></h2>
+          <h2 class="sec">{t('Roles')} <span class="count num">{L.r.length}</span></h2>
           <DocItems kind="roles" roles={L.r} />
         </section>
 
         <section id="sec-keys">
-          <h2 class="sec">Virtual keys <span class="count num">{L.k.length}</span></h2>
-          <p class="hint">For clients that cannot get an OIDC token, such as EuroDNS API clients. Only a hash of each key is stored.</p>
+          <h2 class="sec">{t('Virtual keys')} <span class="count num">{L.k.length}</span></h2>
+          <p class="hint">{t('For clients that cannot get an OIDC token, such as EuroDNS API clients. Only a hash of each key is stored.')}</p>
           <DocItems kind="keys" keys={L.k} />
         </section>
 
         <section id="sec-protected">
-          <h2 class="sec">Protected records <LayerTag layer="base" /></h2>
-          <p class="hint">No role can change these, whatever the bindings say.</p>
+          <h2 class="sec">{t('Protected records')} <LayerTag layer="base" /></h2>
+          <p class="hint">{t('No role can change these, whatever the bindings say.')}</p>
           <ul class="plain">
             {#each p.base.protected as pr, i (i)}
-              <li class="mono"><Icon name="lock" size={12} /> zones <b>{pr.zones.join(', ')}</b> · hosts <b>{pr.hosts.join(', ')}</b> · types <b>{pr.types.join(', ')}</b></li>
+              <li class="mono"><Icon name="lock" size={12} /> {t('zones')} <b>{pr.zones.join(', ')}</b> · {t('hosts')} <b>{pr.hosts.join(', ')}</b> · {t('types')} <b>{pr.types.join(', ')}</b></li>
             {/each}
           </ul>
         </section>
 
         <section id="sec-bounds">
-          <h2 class="sec">Bounds of the managed layer <LayerTag layer="base" /></h2>
-          <p class="hint">A managed rule may only target these zones and grant these actions.</p>
+          <h2 class="sec">{t('Bounds of the managed layer')} <LayerTag layer="base" /></h2>
+          <p class="hint">{t('A managed rule may only target these zones and grant these actions.')}</p>
           <div class="bounds">
-            <div><span class="eyebrow">Zones</span><div class="chips">{#each p.base.bounds.zones as z (z)}<span class="chip mono">{z}</span>{/each}</div></div>
-            {#if p.base.bounds.folders?.length}<div><span class="eyebrow">Folders</span><div class="chips">{#each p.base.bounds.folders as f (f)}<span class="chip mono">{f}</span>{/each}</div></div>{/if}
-            <div><span class="eyebrow">Actions</span><div class="chips">{#each p.base.bounds.actions as a (a)}<span class="chip mono">{a}</span>{/each}</div></div>
+            <div><span class="eyebrow">{t('Zones')}</span><div class="chips">{#each p.base.bounds.zones as z (z)}<span class="chip mono">{z}</span>{/each}</div></div>
+            {#if p.base.bounds.folders?.length}<div><span class="eyebrow">{t('Folders')}</span><div class="chips">{#each p.base.bounds.folders as f (f)}<span class="chip mono">{f}</span>{/each}</div></div>{/if}
+            <div><span class="eyebrow">{t('Actions')}</span><div class="chips">{#each p.base.bounds.actions as a (a)}<span class="chip mono">{a}</span>{/each}</div></div>
           </div>
         </section>
 
         <section id="sec-issuers">
-          <h2 class="sec">Issuers <LayerTag layer="base" /></h2>
+          <h2 class="sec">{t('Issuers')} <LayerTag layer="base" /></h2>
           <div class="issuers">
             {#each p.base.issuers as iss (iss.name)}
               <article class="issuer">
                 <div class="ihead"><span class="name mono">{iss.name}</span>{#if iss.category}<span class="cat">{iss.category}</span>{/if}</div>
                 <p class="url mono">{iss.issuer}</p>
                 <dl>
-                  <dt>audience</dt><dd class="mono">{iss.audiences.join(', ')}</dd>
-                  {#if iss.subject_claim}<dt>subject</dt><dd class="mono">{iss.subject_claim}</dd>{/if}
-                  {#each Object.entries(iss.bound_claims ?? {}) as [k, v] (k)}<dt>requires</dt><dd class="mono">{k} = {v.join(' | ')}</dd>{/each}
+                  <dt>{t('audience')}</dt><dd class="mono">{iss.audiences.join(', ')}</dd>
+                  {#if iss.subject_claim}<dt>{t('subject')}</dt><dd class="mono">{iss.subject_claim}</dd>{/if}
+                  {#each Object.entries(iss.bound_claims ?? {}) as [k, v] (k)}<dt>{t('requires')}</dt><dd class="mono">{k} = {v.join(' | ')}</dd>{/each}
                 </dl>
               </article>
             {/each}

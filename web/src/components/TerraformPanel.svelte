@@ -4,6 +4,7 @@
   import SidePanel from './SidePanel.svelte';
   import HclBlock from './HclBlock.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let { zone, teams, owners, onclose }: { zone: string; teams: string[]; owners: string[]; onclose: () => void } = $props();
 
@@ -13,27 +14,27 @@
   let error = $state<string | null>(null);
 
   $effect(() => {
-    const t = team;
+    const tm = team;
     hcl = null;
     error = null;
     api
-      .terraform(zone, { team: t || undefined })
+      .terraform(zone, { team: tm || undefined })
       .then((h) => (hcl = h))
       .catch((e: Error) => (error = e.message));
   });
 </script>
 
-<SidePanel title="Export Terraform" {onclose} width={640}>
+<SidePanel title={t('Export Terraform')} {onclose} width={640}>
   {#snippet head()}
-    <p class="eyebrow">Export Terraform</p>
+    <p class="eyebrow">{t('Export Terraform')}</p>
     <h2 class="mono">{zone}</h2>
   {/snippet}
-  <p class="dim">Record sets managed by the gate, as <span class="mono">dnsgate_record_set</span> resources with import blocks. Paste into your stack, the first plan should be empty.</p>
+  <p class="dim">{t('Record sets managed by the gate, as')} <span class="mono">dnsgate_record_set</span> {t('resources with import blocks. Paste into your stack, the first plan should be empty.')}</p>
   <label class="team">
-    <span class="lbl">Team</span>
+    <span class="lbl">{t('Team')}</span>
     <span class="field"><select bind:value={team}>
-      <option value="">All teams</option>
-      {#each choices as t (t)}<option value={t}>{t}</option>{/each}
+      <option value="">{t('All teams')}</option>
+      {#each choices as c (c)}<option value={c}>{c}</option>{/each}
     </select><span class="chev"><Icon name="chevron" size={12} /></span></span>
   </label>
   {#if error}<p class="fail">{error}</p>

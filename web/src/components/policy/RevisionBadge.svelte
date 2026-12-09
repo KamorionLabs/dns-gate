@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { RevisionStatus } from '../../lib/types';
+  import { t } from '../../lib/i18n';
   let { status, stale = false }: { status: RevisionStatus; stale?: boolean } = $props();
   const label: Record<RevisionStatus, string> = {
     proposed: 'Awaiting review',
@@ -11,8 +12,8 @@
 </script>
 
 <span class="badges">
-  <span class="b {status}">{label[status]}</span>
-  {#if stale}<span class="b stale" title="Based on a revision that is no longer active: review the diff against the current policy">Stale</span>{/if}
+  <span class="b {status}">{t(label[status])}</span>
+  {#if stale}<span class="b stale" title={t('Based on a revision that is no longer active: review the diff against the current policy')}>{t('Stale')}</span>{/if}
 </span>
 
 <style>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from '../lib/api';
+  import { t } from '../lib/i18n';
 
   const REPO = 'https://github.com/KamorionLabs/dns-gate';
 
@@ -16,9 +17,9 @@
   <div class="inner">
     <span class="project">
       <a href={REPO} target="_blank" rel="noopener">github.com/KamorionLabs/dns-gate</a>
-      {#if version}<span class="version mono" title="Gate version">{version}</span>{/if}
+      {#if version}<span class="version mono" title={t('Gate version')}>{version}</span>{/if}
     </span>
-    <span class="made">Made with <span role="img" aria-label="love">❤️</span> by <a href="https://kamorion.com" target="_blank" rel="noopener">Kamorion</a></span>
+    <span class="made">{t('Made with')} <span role="img" aria-label={t('love')}>❤️</span> {t('by')} <a href="https://kamorion.com" target="_blank" rel="noopener">Kamorion</a></span>
   </div>
 </footer>
 

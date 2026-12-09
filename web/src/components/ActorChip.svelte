@@ -3,13 +3,14 @@
   import { categoryLabel } from '../lib/labels';
   import { identityLabel } from '../lib/identity';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   // The one way an identity is shown: readable label, kind icon, full subject on hover.
   let { actor, quiet = false }: { actor: Actor; quiet?: boolean } = $props();
   const id = $derived(identityLabel(actor));
   const system = $derived(id.kind === 'system');
   const icon = $derived(system ? 'gate' : (id.kind as 'human' | 'pipeline' | 'key'));
-  const kind = $derived(system ? 'Gate' : categoryLabel[id.kind]);
+  const kind = $derived(system ? t('Gate') : categoryLabel[id.kind]);
 </script>
 
 <span class="actor {system ? 'system' : id.kind}" class:quiet title="{kind} · {id.full}">

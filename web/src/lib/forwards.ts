@@ -4,6 +4,7 @@
 import type { Actor, Forward, ForwardMode, HTTPSRedirect, HTTPSStatus, RRset } from './types';
 import { displayName, normalizeHost, validateHost } from './records';
 import { identityLabel } from './identity';
+import { t } from './i18n';
 
 /** Pseudo type of the URL forward of a host. */
 export const URLFWD = 'URLFWD';
@@ -32,13 +33,13 @@ export const modeSpecs: Record<KnownMode, { title: string; help: string }> = {
 
 /** "Permanent redirect (301)", "Temporary redirect (302)", "Frame"; an unknown mode as read. */
 export function modeLabel(mode: ForwardMode): string {
-  if (mode === 'frame') return modeSpecs.frame.title;
-  if (isKnownMode(mode)) return `${modeSpecs[mode].title} (${mode})`;
-  return `Unknown (${mode || 'no type'})`;
+  if (mode === 'frame') return t(modeSpecs.frame.title);
+  if (isKnownMode(mode)) return `${t(modeSpecs[mode].title)} (${mode})`;
+  return t('Unknown ({mode})', { mode: mode || t('no type') });
 }
 
 /** A record type for people: URLFWD reads "URL forward". */
-export const typeLabel = (t: string) => (t.toUpperCase() === URLFWD ? 'URL forward' : t);
+export const typeLabel = (ty: string) => (ty.toUpperCase() === URLFWD ? t('URL forward') : ty);
 
 /** One line: "301 → https://www.example.com/". */
 export const forwardText = (f: Forward) => `${f.type} → ${f.url}`;
@@ -70,25 +71,25 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]|\p{Cf}/u;
 /** Why a target URL is refused, null when the gate accepts it: an absolute http:// or https:// URL, without user information nor characters to percent-encode. */
 export function urlError(raw: string): string | null {
   const s = raw.trim();
-  if (!s) return 'The target URL is required';
-  if (/\s/.test(s) || CONTROL.test(s)) return 'A URL has no spaces';
-  if (new TextEncoder().encode(s).length > MAX_URL) return `A URL has at most ${MAX_URL} bytes`;
-  if (!/^https?:\/\//.test(s)) return 'Type the URL in full, starting with https:// or http://';
-  if (/[<>"'`\\{}|^]/.test(s)) return 'Percent-encode < > " \' ` \\ { } | ^ in the URL';
+  if (!s) return t('The target URL is required');
+  if (/\s/.test(s) || CONTROL.test(s)) return t('A URL has no spaces');
+  if (new TextEncoder().encode(s).length > MAX_URL) return t('A URL has at most {max} bytes', { max: MAX_URL });
+  if (!/^https?:\/\//.test(s)) return t('Type the URL in full, starting with https:// or http://');
+  if (/[<>"'`\\{}|^]/.test(s)) return t('Percent-encode < > " \' ` \\ { } | ^ in the URL');
   try {
     const u = new URL(s);
-    if (!u.hostname) return 'The URL has no host name';
-    if (u.username || u.password) return 'The URL must not hold a user name or a password';
+    if (!u.hostname) return t('The URL has no host name');
+    if (u.username || u.password) return t('The URL must not hold a user name or a password');
   } catch {
-    return 'Not a valid URL (for example https://www.example.com/)';
+    return t('Not a valid URL (for example https://www.example.com/)');
   }
   return null;
 }
 
 /** Why a frame field is refused, null when it is plain text within max characters. */
 export function textError(label: string, v: string, max: number): string | null {
-  if ([...v].length > max) return `${label} has at most ${max} characters`;
-  if (CONTROL.test(v) || /[<>"'`]/.test(v)) return `${label} is plain text, without < > " ' \``;
+  if ([...v].length > max) return t('{label} has at most {max} characters', { label, max });
+  if (CONTROL.test(v) || /[<>"'`]/.test(v)) return t('{label} is plain text, without < > " \' `', { label });
   return null;
 }
 
@@ -143,19 +144,19 @@ export interface ForwardCheck {
 export function checkForward(d: ForwardDraft, zone: string, existing: { host: string; type: string }[], editing?: string): ForwardCheck {
   const host = normalizeHost(d.host, zone);
   const c: ForwardCheck = { form: [], ok: true };
-  const hostErr = d.host.trim() === '' ? 'Type a name, or @ for the zone itself' : validateHost(host);
+  const hostErr = d.host.trim() === '' ? t('Type a name, or @ for the zone itself') : validateHost(host);
   if (hostErr) c.host = hostErr;
   const u = urlError(d.url);
   if (u) c.url = u;
-  if (!isKnownMode(d.mode)) c.form.push('Choose a permanent redirect, a temporary redirect or a frame');
+  if (!isKnownMode(d.mode)) c.form.push(t('Choose a permanent redirect, a temporary redirect or a frame'));
   if (d.mode === 'frame') {
-    for (const [label, v, max] of [['The title', d.title, MAX_TITLE], ['The keywords', d.keywords, MAX_KEYWORDS], ['The description', d.description, MAX_DESCRIPTION]] as const) {
+    for (const [label, v, max] of [[t('The title'), d.title, MAX_TITLE], [t('The keywords'), d.keywords, MAX_KEYWORDS], [t('The description'), d.description, MAX_DESCRIPTION]] as const) {
       const e = textError(label, v.trim(), max);
       if (e) c.form.push(e);
     }
   }
   if (!c.host && editing === undefined && existing.some((n) => isForward(n) && n.host === host)) {
-    c.form.push(`${displayName(host, zone)} already has a URL forward: a name has one, open it in the list to change it`);
+    c.form.push(t('{name} already has a URL forward: a name has one, open it in the list to change it', { name: displayName(host, zone) }));
   }
   c.ok = !c.host && !c.url && !c.form.length;
   return c;
@@ -175,18 +176,33 @@ export type Tone = 'ok' | 'warn' | 'muted';
 /** The HTTPS status of the forwards of a zone in one sentence; null when the provider has no forwards. */
 export function httpsNote(h?: HTTPSRedirect, until?: (iso: string) => string): { tone: Tone; text: string } | null {
   if (!h || h.status === 'unsupported') return null;
-  const exp = h.expires_at ? ` until ${until ? until(h.expires_at) : h.expires_at}` : '';
+  const date = h.expires_at ? (until ? until(h.expires_at) : h.expires_at) : '';
   switch (h.status) {
     case 'active':
-      return { tone: 'ok', text: `Forwards answer HTTP and HTTPS: HTTPS redirect subscription active${exp}.` };
+      return {
+        tone: 'ok',
+        text: date
+          ? t('Forwards answer HTTP and HTTPS: HTTPS redirect subscription active until {date}.', { date })
+          : t('Forwards answer HTTP and HTTPS: HTTPS redirect subscription active.'),
+      };
     case 'no_forward':
-      return { tone: 'ok', text: `HTTPS redirect subscription active${exp}: forwards will answer HTTPS too.` };
+      return {
+        tone: 'ok',
+        text: date
+          ? t('HTTPS redirect subscription active until {date}: forwards will answer HTTPS too.', { date })
+          : t('HTTPS redirect subscription active: forwards will answer HTTPS too.'),
+      };
     case 'pending':
-      return { tone: 'warn', text: 'HTTPS redirect subscription ordered, certificate not issued yet: forwards answer HTTP only for now.' };
+      return { tone: 'warn', text: t('HTTPS redirect subscription ordered, certificate not issued yet: forwards answer HTTP only for now.') };
     case 'inactive':
-      return { tone: 'warn', text: 'Forwards answer HTTP only: no HTTPS redirect subscription on this domain.' };
+      return { tone: 'warn', text: t('Forwards answer HTTP only: no HTTPS redirect subscription on this domain.') };
     default:
-      return { tone: 'muted', text: `The HTTPS status of the forwards could not be read${h.message ? ` (${h.message})` : ''}.` };
+      return {
+        tone: 'muted',
+        text: h.message
+          ? t('The HTTPS status of the forwards could not be read ({message}).', { message: h.message })
+          : t('The HTTPS status of the forwards could not be read.'),
+      };
   }
 }
 

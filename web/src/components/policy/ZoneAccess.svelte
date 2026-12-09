@@ -3,6 +3,7 @@
   import { teamFromText, teamLabel } from '../../lib/team';
   import LayerTag from './LayerTag.svelte';
   import Matcher from './Matcher.svelte';
+  import { t } from '../../lib/i18n';
 
   // Who can do what in one zone: every binding with a rule there, its team,
   // who it is granted to and what it allows, in plain sentences.
@@ -12,19 +13,19 @@
 <div class="zone-access">
   {#if showZone}<h3 class="mono">{access.zone}</h3>{/if}
   {#if access.entries.length === 0}
-    <p class="dim">No binding grants anything in this zone.</p>
+    <p class="dim">{t('No binding grants anything in this zone.')}</p>
   {:else}
     <ul>
       {#each access.entries as { lb, allows }, i (i)}
         <li>
           <div class="who">
             <span class="team" title={lb.binding.team_from ? teamFromText(lb.binding.team_from) : undefined}>{teamLabel(lb.binding.team, lb.binding.team_from)}</span>
-            <span class="dim">through</span>
+            <span class="dim">{t('through')}</span>
             <span class="role mono">{lb.binding.role}</span>
             <LayerTag layer={lb.layer} rev={lb.rev} owner={lb.owner} />
           </div>
           <div class="members">
-            <span class="dim">Granted to</span>
+            <span class="dim">{t('Granted to')}</span>
             {#each lb.binding.groups ?? [] as g (g)}<span class="grp mono">{g}</span>{/each}
             {#each lb.binding.subjects ?? [] as m, k (k)}<Matcher {m} />{/each}
           </div>

@@ -11,6 +11,7 @@
   import RelTime from '../components/RelTime.svelte';
   import CopyText from '../components/CopyText.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t as tr } from '../lib/i18n';
 
   let { id }: { id: string } = $props();
 
@@ -33,7 +34,7 @@
   async function decide(approve: boolean) {
     if (!t) return;
     if (!approve && !mine && !note.trim()) {
-      actionError = 'Say why you reject it: the requester will read it.';
+      actionError = tr('Say why you reject it: the requester will read it.');
       return;
     }
     busy = approve ? 'approve' : 'reject';
@@ -44,7 +45,7 @@
       note = '';
       if (t.status === 'applying' && t.kind === 'rename') {
         retrying = true;
-        actionError = 'Approved: the gate renames the team in the background, zone by zone, within a few minutes. Come back to this page to see the result.';
+        actionError = tr('Approved: the gate renames the team in the background, zone by zone, within a few minutes. Come back to this page to see the result.');
       }
     } catch (e) {
       if (e instanceof ApiError && e.reason === 'reauth_required') return;
@@ -67,18 +68,18 @@
 </script>
 
 <header class="head">
-  <p class="eyebrow">Teams</p>
-  <h1>Transfer</h1>
+  <p class="eyebrow">{tr('Teams')}</p>
+  <h1>{tr('Transfer')}</h1>
 </header>
 
 <TeamsNav active="transfers" />
 
 {#if error}
-  <div class="empty"><strong>This transfer could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{tr('This transfer could not be loaded')}</strong>{error}</div>
 {:else if !t}
   <div class="skeleton bar"></div>
 {:else}
-  <a class="back" href={transfersHref()}><Icon name="arrow" size={12} /> All transfers</a>
+  <a class="back" href={transfersHref()}><Icon name="arrow" size={12} /> {tr('All transfers')}</a>
   <div class="layout">
     <div class="main">
       <header class="thead">
@@ -87,73 +88,73 @@
           <Icon name="arrow" size={14} />
           <a class="team mono" href={teamHref(t.to_team)}>{t.to_team}</a>
           <TransferBadge status={t.status} />
-          {#if t.self_approved}<span class="self" title="Approved by the person who asked for it: the gate does not require a second approver">Self-approved</span>{/if}
+          {#if t.self_approved}<span class="self" title={tr('Approved by the person who asked for it: the gate does not require a second approver')}>{tr('Self-approved')}</span>{/if}
         </div>
         <p class="sub">
-          {#if t.kind === 'rename'}Rename: every record set and reservation of team {t.from_team}, in every managed zone, moves to {t.to_team}.
-          {:else}<span class="num">{t.rrsets.length}</span> record set{t.rrsets.length === 1 ? '' : 's'} in <a class="mono" href={zoneHref(t.zone ?? '', { owner: t.status === 'applied' ? t.to_team : t.from_team, status: 'all' })}>{t.zone}</a>{/if}
-          · <CopyText text={t.id} label="transfer id" />
+          {#if t.kind === 'rename'}{tr('Rename: every record set and reservation of team {from}, in every managed zone, moves to {to}.', { from: t.from_team, to: t.to_team })}
+          {:else}<span class="num">{t.rrsets.length}</span> {t.rrsets.length === 1 ? tr('record set in') : tr('record sets in')} <a class="mono" href={zoneHref(t.zone ?? '', { owner: t.status === 'applied' ? t.to_team : t.from_team, status: 'all' })}>{t.zone}</a>{/if}
+          · <CopyText text={t.id} label={tr('transfer id')} />
         </p>
         {#if t.comment}<blockquote>{t.comment}</blockquote>{/if}
       </header>
 
       {#if t.kind === 'rrsets'}
         <section>
-          <h2 class="eyebrow">Record sets</h2>
+          <h2 class="eyebrow">{tr('Record sets')}</h2>
           <ul class="rrsets">
             {#each t.rrsets as r (r.host + '/' + r.type)}
               <li>
                 <a class="mono" href={zoneHref(t.zone ?? '', { rr: `${r.host}/${r.type}`, status: 'all' })}>{r.host}</a>
                 <span class="type mono">{r.type}</span>
-                {#if r.tombstone}<span class="tomb" title="Deleted recently: the reservation for the team moves">Reservation</span>{/if}
+                {#if r.tombstone}<span class="tomb" title={tr('Deleted recently: the reservation for the team moves')}>{tr('Reservation')}</span>{/if}
               </li>
             {/each}
           </ul>
-          {#if t.status === 'proposed'}<p class="dim small">Approval moves them at once, if none changed since the request; otherwise the transfer fails and nothing moves.</p>{/if}
+          {#if t.status === 'proposed'}<p class="dim small">{tr('Approval moves them at once, if none changed since the request; otherwise the transfer fails and nothing moves.')}</p>{/if}
         </section>
       {/if}
       {#if t.kind === 'rename'}
-        <p class="dim small">The policy still names team {t.from_team}: change its bindings in a policy revision too.</p>
+        <p class="dim small">{tr('The policy still names team {team}: change its bindings in a policy revision too.', { team: t.from_team })}</p>
       {/if}
     </div>
 
     <aside class="side">
-      <h2>Decision</h2>
+      <h2>{tr('Decision')}</h2>
       <ol class="trail">
-        <li class="done"><span class="node"></span><div><ActorChip actor={t.requester} quiet /> asked <RelTime iso={t.created_at} /></div></li>
+        <li class="done"><span class="node"></span><div><ActorChip actor={t.requester} quiet /> {tr('asked')} <RelTime iso={t.created_at} /></div></li>
         {#if t.decided_by}
           <li class={t.status === 'rejected' ? 'reject' : 'done'}>
             <span class="node"></span>
             <div>
-              <ActorChip actor={t.decided_by} quiet /> {t.status === 'rejected' ? (t.decided_by.subject === t.requester.subject ? 'withdrew it' : 'rejected it') : t.self_approved ? 'approved it (self-approved)' : 'approved it'} <RelTime iso={t.decided_at} />
+              <ActorChip actor={t.decided_by} quiet /> {t.status === 'rejected' ? (t.decided_by.subject === t.requester.subject ? tr('withdrew it') : tr('rejected it')) : t.self_approved ? tr('approved it (self-approved)') : tr('approved it')} <RelTime iso={t.decided_at} />
               {#if t.decision_comment}<p class="say">“{t.decision_comment}”</p>{/if}
             </div>
           </li>
         {/if}
         {#if t.status === 'applied'}
-          <li class="done"><span class="node"></span><div>Applied: {t.moved ?? 0} moved to team {t.to_team}</div></li>
+          <li class="done"><span class="node"></span><div>{tr('Applied: {n} moved to team {team}', { n: t.moved ?? 0, team: t.to_team })}</div></li>
         {:else if t.status === 'failed'}
-          <li class="reject"><span class="node"></span><div>Not applied: {t.error ?? 'the record sets changed since the request'}</div></li>
+          <li class="reject"><span class="node"></span><div>{tr('Not applied: {error}', { error: t.error ?? tr('the record sets changed since the request') })}</div></li>
         {:else if t.status === 'applying'}
-          <li class="wait"><span class="node"></span><div>Being applied to team {t.to_team}{#if t.error}<p class="say retry">Last attempt: {t.error}</p>{/if}<p class="dim small">{t.kind === 'rename' ? 'The gate renames the team in the background, zone by zone, within a few minutes; it retries on its own if a zone is busy.' : 'The gate retries on its own while the zone is locked or the provider or store is unavailable, for a day, then marks it failed.'}</p></div></li>
+          <li class="wait"><span class="node"></span><div>{tr('Being applied to team {team}', { team: t.to_team })}{#if t.error}<p class="say retry">{tr('Last attempt: {error}', { error: t.error })}</p>{/if}<p class="dim small">{t.kind === 'rename' ? tr('The gate renames the team in the background, zone by zone, within a few minutes; it retries on its own if a zone is busy.') : tr('The gate retries on its own while the zone is locked or the provider or store is unavailable, for a day, then marks it failed.')}</p></div></li>
         {:else if t.status === 'expired'}
-          <li class="reject"><span class="node"></span><div>Expired <RelTime iso={t.expires_at} /> without a decision</div></li>
+          <li class="reject"><span class="node"></span><div>{tr('Expired')} <RelTime iso={t.expires_at} /> {tr('without a decision')}</div></li>
         {:else if t.status === 'proposed'}
-          <li class="wait"><span class="node"></span><div class="dim">Waiting for approval · expires <RelTime iso={t.expires_at} /></div></li>
+          <li class="wait"><span class="node"></span><div class="dim">{tr('Waiting for approval')} · {tr('expires')} <RelTime iso={t.expires_at} /></div></li>
         {/if}
       </ol>
 
       {#if t.status === 'proposed'}
         <p class="rule" class:you={t.can_decide}>{rule}</p>
         {#if t.can_decide || mine}
-          <label class="lbl" for="note">Comment {#if t.can_decide && !mine}<span class="dim">(required to reject)</span>{/if}</label>
-          <textarea id="note" class="in" rows="3" bind:value={note} placeholder={t.can_decide ? 'What you checked, or why not' : 'Why you withdraw it'}></textarea>
+          <label class="lbl" for="note">{tr('Comment')} {#if t.can_decide && !mine}<span class="dim">{tr('(required to reject)')}</span>{/if}</label>
+          <textarea id="note" class="in" rows="3" bind:value={note} placeholder={t.can_decide ? tr('What you checked, or why not') : tr('Why you withdraw it')}></textarea>
           <div class="actions">
             {#if t.can_decide}
-              <button class="btn approve" type="button" disabled={!!busy} onclick={() => decide(true)}><Icon name="check" size={14} />{busy === 'approve' ? 'Approving…' : mine ? 'Approve it yourself' : 'Approve and move'}</button>
+              <button class="btn approve" type="button" disabled={!!busy} onclick={() => decide(true)}><Icon name="check" size={14} />{busy === 'approve' ? tr('Approving…') : mine ? tr('Approve it yourself') : tr('Approve and move')}</button>
             {/if}
             {#if canReject(t, me)}
-              <button class="btn reject" type="button" disabled={!!busy} onclick={() => decide(false)}>{busy === 'reject' ? 'Sending…' : mine ? 'Withdraw' : 'Reject'}</button>
+              <button class="btn reject" type="button" disabled={!!busy} onclick={() => decide(false)}>{busy === 'reject' ? tr('Sending…') : mine ? tr('Withdraw') : tr('Reject')}</button>
             {/if}
           </div>
         {/if}

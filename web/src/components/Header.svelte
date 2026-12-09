@@ -54,7 +54,7 @@
   <div class="inner">
     <a class="mark" href={href('/')}>
       {#if me?.ui?.theme === 'kamorion'}
-        <img class="logo" src="kamorion-logo.png" alt="" width="22" height="22" />
+        <img class="logo" src="{import.meta.env.BASE_URL}kamorion-logo.png" alt="" width="22" height="22" />
         <span class="brand">DNS Kamorion</span>
       {:else}
         <Seal status="managed" size={18} />

@@ -13,6 +13,7 @@
   import TransferItem from '../components/teams/TransferItem.svelte';
   import Matcher from '../components/policy/Matcher.svelte';
   import Icon from '../components/Icon.svelte';
+  import { num, t } from '../lib/i18n';
 
   let { team }: { team: string } = $props();
 
@@ -22,7 +23,7 @@
   let error = $state<string | null>(null);
 
   $effect(() => {
-    api.team(team).then((x) => (d = x)).catch((e: Error) => (error = e instanceof ApiError && e.status === 404 ? `No team is named ${team}.` : e.message));
+    api.team(team).then((x) => (d = x)).catch((e: Error) => (error = e instanceof ApiError && e.status === 404 ? t('No team is named {team}.', { team }) : e.message));
     api.me().then((m) => (me = m)).catch(() => (me = null));
     api.teams().then((l) => (teams = l.teams)).catch(() => (teams = []));
     void policyState.load();
@@ -50,13 +51,13 @@
   async function rename(apply: boolean) {
     renameError = null;
     if (!renameTo.trim() || !renameNote.trim()) {
-      renameError = 'Choose the new team and say why: the journal keeps it.';
+      renameError = t('Choose the new team and say why: the journal keeps it.');
       return;
     }
     renaming = true;
     try {
-      const t = await api.renameTeam(team, renameTo.trim().toLowerCase(), renameNote.trim(), apply);
-      window.location.hash = transferHref(t.id);
+      const tr = await api.renameTeam(team, renameTo.trim().toLowerCase(), renameNote.trim(), apply);
+      window.location.hash = transferHref(tr.id);
     } catch (e) {
       const returned = transferOf(e);
       if (returned) window.location.hash = transferHref(returned.id);
@@ -68,12 +69,12 @@
 </script>
 
 <header class="head">
-  <a class="back" href={teamsHref()}><Icon name="arrow" size={12} /> All teams</a>
-  <p class="eyebrow">Team</p>
+  <a class="back" href={teamsHref()}><Icon name="arrow" size={12} /> {t('All teams')}</a>
+  <p class="eyebrow">{t('Team')}</p>
   <div class="title">
     <h1 class="mono">{team}</h1>
     {#if d}<TeamKindBadge kind={d.kind} />{/if}
-    {#if mine}<span class="yours">{me?.default_team === team ? 'Your default team' : 'Your team'}</span>{/if}
+    {#if mine}<span class="yours">{me?.default_team === team ? t('Your default team') : t('Your team')}</span>{/if}
   </div>
   {#if d}
     <p class="meta">{d.description ? d.description + ' · ' : ''}{teamOrigin(d)}{#if d.family} · {teamFromText(d.family)}{/if}</p>
@@ -84,26 +85,26 @@
 <TeamsNav active="teams" />
 
 {#if error}
-  <div class="empty"><strong>This team could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('This team could not be loaded')}</strong>{error}</div>
 {:else if !d}
   <div class="skeleton bar"></div>
 {:else}
   <div class="layout">
     <div class="main">
       <section>
-        <h2>Record sets</h2>
+        <h2>{t('Record sets')}</h2>
         {#if d.owned.length === 0}
-          <p class="dim">The team owns no record set in the zones you can read.</p>
+          <p class="dim">{t('The team owns no record set in the zones you can read.')}</p>
         {:else}
-          <p class="dim"><span class="num">{total.toLocaleString('en')}</span> record set{total === 1 ? '' : 's'}{#if reserved}, and <span class="num">{reserved}</span> deleted recently and still reserved for the team{/if}.</p>
+          <p class="dim"><span class="num">{num(total)}</span> {total === 1 ? t('record set') : t('record sets')}{#if reserved}{t(', and')} <span class="num">{reserved}</span> {t('deleted recently and still reserved for the team')}{/if}.</p>
           <table class="owned">
-            <thead><tr><th>Zone</th><th class="n">Record sets</th><th class="n">Reserved</th></tr></thead>
+            <thead><tr><th>{t('Zone')}</th><th class="n">{t('Record sets')}</th><th class="n">{t('Reserved')}</th></tr></thead>
             <tbody>
               {#each d.owned as z (z.zone)}
                 <tr>
                   <td><a class="mono" href={zoneHref(z.zone, { owner: team, status: 'all' })}>{z.zone}</a></td>
-                  <td class="n num">{z.rrsets.toLocaleString('en')}</td>
-                  <td class="n num" title="Deleted recently: only this team may create them again until the reservation expires">{z.tombstones || '—'}</td>
+                  <td class="n num">{num(z.rrsets)}</td>
+                  <td class="n num" title={t('Deleted recently: only this team may create them again until the reservation expires')}>{z.tombstones || '—'}</td>
                 </tr>
               {/each}
             </tbody>
@@ -112,9 +113,9 @@
       </section>
 
       <section>
-        <h2>Roles</h2>
+        <h2>{t('Roles')}</h2>
         {#if byRole.length === 0}
-          <p class="dim">No binding or API key names this team: its members get no role from it.</p>
+          <p class="dim">{t('No binding or API key names this team: its members get no role from it.')}</p>
         {:else}
           <ul class="roles">
             {#each byRole as r (r.role)}
@@ -124,29 +125,29 @@
               </li>
             {/each}
           </ul>
-          {#if !d.permissions}<p class="dim small">What each role allows per zone is shown to the team's members and to policy readers.</p>{/if}
+          {#if !d.permissions}<p class="dim small">{t("What each role allows per zone is shown to the team's members and to policy readers.")}</p>{/if}
         {/if}
         {#if d.virtual_keys?.length}
-          <p class="dim small">API keys acting for the team: {#each d.virtual_keys as k, i (k)}<span class="mono">{k}</span>{i < d.virtual_keys.length - 1 ? ', ' : ''}{/each}</p>
+          <p class="dim small">{t('API keys acting for the team:')} {#each d.virtual_keys as k, i (k)}<span class="mono">{k}</span>{i < d.virtual_keys.length - 1 ? ', ' : ''}{/each}</p>
         {/if}
       </section>
 
       <section>
-        <h2>Members</h2>
+        <h2>{t('Members')}</h2>
         {#if d.members}
           {#if d.members.groups?.length}
-            <p class="lbl">Groups</p>
+            <p class="lbl">{t('Groups')}</p>
             <p class="chips">{#each d.members.groups as g (g)}<span class="tag mono">{g}</span>{/each}</p>
           {/if}
           {#if d.members.subjects?.length}
-            <p class="lbl">Identities</p>
+            <p class="lbl">{t('Identities')}</p>
             <ul class="subjects">{#each d.members.subjects as m, i (i)}<li><Matcher {m} /></li>{/each}</ul>
           {/if}
-          {#if !d.members.groups?.length && !d.members.subjects?.length}<p class="dim">The team declares no member.</p>{/if}
+          {#if !d.members.groups?.length && !d.members.subjects?.length}<p class="dim">{t('The team declares no member.')}</p>{/if}
         {:else if d.kind === 'declared'}
-          <p class="dim">Members are shown to policy readers.</p>
+          <p class="dim">{t('Members are shown to policy readers.')}</p>
         {:else}
-          <p class="dim">{d.kind === 'store' ? 'Nobody: no binding, API key or declaration names this team.' : 'Members come from the bindings and claims that name the team.'}</p>
+          <p class="dim">{d.kind === 'store' ? t('Nobody: no binding, API key or declaration names this team.') : t('Members come from the bindings and claims that name the team.')}</p>
         {/if}
       </section>
     </div>
@@ -154,40 +155,44 @@
     <aside class="side">
       <section>
         <div class="sh">
-          <h2>Pending transfers</h2>
-          <a class="small" href={transfersHref()}>All transfers</a>
+          <h2>{t('Pending transfers')}</h2>
+          <a class="small" href={transfersHref()}>{t('All transfers')}</a>
         </div>
         {#if d.transfers.length === 0}
-          <p class="dim small">No transfer from or to this team is waiting.</p>
+          <p class="dim small">{t('No transfer from or to this team is waiting.')}</p>
         {:else}
           <ol class="tlist">{#each d.transfers as t (t.id)}<TransferItem {t} {me} />{/each}</ol>
         {/if}
-        <p class="dim small">To move record sets of this team, select them in their zone, then Transfer.</p>
+        <p class="dim small">{t('To move record sets of this team, select them in their zone, then Transfer.')}</p>
       </section>
 
       {#if canRename}
         <section class="rename">
-          <h2>Rename</h2>
+          <h2>{t('Rename')}</h2>
           <p class="dim small">
-            Moves every record set and reservation of team {team}, in every zone, to another team. It must be approved by {renameRule(inbox.secondApprover)}{selfRename ? ': you may approve it yourself' : ''}, then the gate applies it in the background within a few minutes. The policy
-            still names {team}: change its bindings in a policy revision too.
+            {t(
+              selfRename
+                ? 'Moves every record set and reservation of team {team}, in every zone, to another team. It must be approved by {rule}: you may approve it yourself, then the gate applies it in the background within a few minutes. The policy still names {team}: change its bindings in a policy revision too.'
+                : 'Moves every record set and reservation of team {team}, in every zone, to another team. It must be approved by {rule}, then the gate applies it in the background within a few minutes. The policy still names {team}: change its bindings in a policy revision too.',
+              { team, rule: renameRule(inbox.secondApprover) },
+            )}
           </p>
           {#if !renameOpen}
-            <button class="btn" type="button" onclick={() => (renameOpen = true)}><Icon name="transfer" size={14} />Rename {team}…</button>
+            <button class="btn" type="button" onclick={() => (renameOpen = true)}><Icon name="transfer" size={14} />{t('Rename {team}…', { team })}</button>
           {:else}
-            <label class="lbl" for="rename-to">New team</label>
-            <input id="rename-to" class="in mono" list="rename-teams" bind:value={renameTo} placeholder="team name" autocomplete="off" />
-            <datalist id="rename-teams">{#each targets as t (t)}<option value={t}></option>{/each}</datalist>
-            <label class="lbl" for="rename-note">Why</label>
-            <textarea id="rename-note" class="in" rows="3" bind:value={renameNote} placeholder="Reorganisation, pipeline replaced…"></textarea>
+            <label class="lbl" for="rename-to">{t('New team')}</label>
+            <input id="rename-to" class="in mono" list="rename-teams" bind:value={renameTo} placeholder={t('team name')} autocomplete="off" />
+            <datalist id="rename-teams">{#each targets as name (name)}<option value={name}></option>{/each}</datalist>
+            <label class="lbl" for="rename-note">{t('Why')}</label>
+            <textarea id="rename-note" class="in" rows="3" bind:value={renameNote} placeholder={t('Reorganisation, pipeline replaced…')}></textarea>
             <div class="actions">
               {#if selfRename}
-                <button class="btn primary" type="button" disabled={renaming} onclick={() => rename(true)}>{renaming ? 'Sending…' : 'Rename now'}</button>
-                <button class="btn" type="button" disabled={renaming} onclick={() => rename(false)}>Ask for approval</button>
+                <button class="btn primary" type="button" disabled={renaming} onclick={() => rename(true)}>{renaming ? t('Sending…') : t('Rename now')}</button>
+                <button class="btn" type="button" disabled={renaming} onclick={() => rename(false)}>{t('Ask for approval')}</button>
               {:else}
-                <button class="btn primary" type="button" disabled={renaming} onclick={() => rename(false)}>{renaming ? 'Sending…' : 'Ask for the rename'}</button>
+                <button class="btn primary" type="button" disabled={renaming} onclick={() => rename(false)}>{renaming ? t('Sending…') : t('Ask for the rename')}</button>
               {/if}
-              <button class="btn quiet" type="button" onclick={() => { renameOpen = false; renameError = null; }}>Cancel</button>
+              <button class="btn quiet" type="button" onclick={() => { renameOpen = false; renameError = null; }}>{t('Cancel')}</button>
             </div>
             {#if renameError}<p class="fail" role="alert">{renameError}</p>{/if}
           {/if}

@@ -17,6 +17,7 @@
   import CopyText from '../components/CopyText.svelte';
   import RelTime from '../components/RelTime.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n';
 
   const TYPES = ['A', 'AAAA', 'CNAME', 'APEX', 'TXT', 'MX', 'SRV', 'CAA', 'HTTPS', 'SVCB', 'TLSA'];
 
@@ -55,8 +56,8 @@
     if (!model) return;
     JSON.stringify(model);
     void comment;
-    const t = setTimeout(persist, 400);
-    return () => clearTimeout(t);
+    const timer = setTimeout(persist, 400);
+    return () => clearTimeout(timer);
   });
   $effect(() => onBeforeReauth(persist));
 
@@ -119,7 +120,7 @@
     errors = [];
     failure = null;
     if (!comment.trim()) {
-      errors = [{ path: 'comment', message: 'Explain why this change is needed: reviewers read it first.' }];
+      errors = [{ path: 'comment', message: t('Explain why this change is needed: reviewers read it first.') }];
       return;
     }
     submitting = true;
@@ -147,10 +148,10 @@
   const has = (prefix: string) => errors.some((e) => e.path === prefix || e.path.startsWith(prefix + '.') || e.path.startsWith(prefix + '['));
 </script>
 
-<PolicyFrame tab="edit" title="Draft a policy change">
+<PolicyFrame tab="edit" title={t('Draft a policy change')}>
   {#snippet children(p)}
     {#if !p.me.can_propose || !p.settings.editable}
-      <div class="empty"><strong>Drafting is not available</strong>{p.settings.editable ? 'You need the policy.propose action.' : 'The managed layer is disabled in this deployment.'}</div>
+      <div class="empty"><strong>{t('Drafting is not available')}</strong>{p.settings.editable ? t('You need the policy.propose action.') : t('The managed layer is disabled in this deployment.')}</div>
     {:else if model}
       {@const doc = toDoc(model)}
       {@const issuers = p.base.issuers.map((i) => i.name)}
@@ -161,184 +162,184 @@
       <div class="banner">
         <Icon name="doc" size={14} />
         <span>
-          Draft based on {#if parentId}<span class="mono">{parentId}</span>{:else}an empty managed layer{/if}.
-          {#if restoredAt}Restored from this browser session, saved <RelTime iso={restoredAt} />.{:else}Saved in this browser session as you type.{/if}
-          {#if p.active && parentId && parentId !== p.active.id}<b class="stale">The active revision is now {p.active.id}: reviewers will see this draft as stale.</b>{/if}
+          {t('Draft based on')} {#if parentId}<span class="mono">{parentId}</span>{:else}{t('an empty managed layer')}{/if}.
+          {#if restoredAt}{t('Restored from this browser session, saved')} <RelTime iso={restoredAt} />.{:else}{t('Saved in this browser session as you type.')}{/if}
+          {#if p.active && parentId && parentId !== p.active.id}<b class="stale">{t('The active revision is now {id}: reviewers will see this draft as stale.', { id: p.active.id })}</b>{/if}
         </span>
-        <button class="btn quiet" type="button" onclick={() => discard(p)}>Discard draft</button>
+        <button class="btn quiet" type="button" onclick={() => discard(p)}>{t('Discard draft')}</button>
       </div>
 
       <div class="layout">
         <div class="main">
-          <div class="viewtabs" role="tablist" aria-label="Draft view">
-            <button role="tab" type="button" aria-selected={view === 'form'} onclick={() => (view = 'form')}>Form</button>
+          <div class="viewtabs" role="tablist" aria-label={t('Draft view')}>
+            <button role="tab" type="button" aria-selected={view === 'form'} onclick={() => (view = 'form')}>{t('Form')}</button>
             <button role="tab" type="button" aria-selected={view === 'yaml'} onclick={() => (view = 'yaml')}>YAML</button>
           </div>
 
           {#if view === 'yaml'}
             <pre class="yaml mono">{toYAML(doc)}</pre>
           {:else}
-            <p class="note"><LayerTag layer="base" /> items (issuers, protected records, bounds, policy.* grants and base groups, roles, bindings) are not editable here; base names cannot be reused.</p>
+            <p class="note"><LayerTag layer="base" /> {t('items (issuers, protected records, bounds, policy.* grants and base groups, roles, bindings) are not editable here; base names cannot be reused.')}</p>
 
             <!-- Managed zones -->
             <section>
-              <div class="sh"><h2>Managed zones</h2></div>
+              <div class="sh"><h2>{t('Managed zones')}</h2></div>
               <article class="card" class:bad={has('zones')}>
-                <span class="lbl">Zones brought under management by this layer <span class="dim">(added to the base zones; each must exist in the account and match the bounds)</span></span>
-                <ChipsInput bind:values={model.zones} label="Managed zones" placeholder="example.net" invalid={has('zones')} />
+                <span class="lbl">{t('Zones brought under management by this layer')} <span class="dim">{t('(added to the base zones; each must exist in the account and match the bounds)')}</span></span>
+                <ChipsInput bind:values={model.zones} label={t('Managed zones')} placeholder="example.net" invalid={has('zones')} />
                 <FieldError {errors} path="zones" prefix />
                 <p class="dim small">
-                  Base zones: <span class="mono">{p.base.zones.join(', ') || 'none'}</span> · bounds: <span class="mono">{p.base.bounds.zones.join(', ')}</span>
-                  {#if p.base.zones_discovery && !p.base.zones_discovery.enabled} · zone discovery is disabled, so no zone can be added here.{/if}
+                  {t('Base zones:')} <span class="mono">{p.base.zones.join(', ') || t('none')}</span> · {t('bounds:')} <span class="mono">{p.base.bounds.zones.join(', ')}</span>
+                  {#if p.base.zones_discovery && !p.base.zones_discovery.enabled} · {t('zone discovery is disabled, so no zone can be added here.')}{/if}
                 </p>
-                <p class="dim small">Removing a zone where teams own record sets leaves them read-only through the gate: check the impact before approving.</p>
+                <p class="dim small">{t('Removing a zone where teams own record sets leaves them read-only through the gate: check the impact before approving.')}</p>
               </article>
             </section>
 
             <!-- Groups -->
             <section>
-              <div class="sh"><h2>Groups</h2><button class="btn" type="button" onclick={() => model!.groups.push({ uid: nextUid(), name: '', description: '', members: [{ issuer: issuers[0] ?? '', claims: [{ key: 'sub', values: [] }] }] })}><Icon name="plus" size={14} />Group</button></div>
+              <div class="sh"><h2>{t('Groups')}</h2><button class="btn" type="button" onclick={() => model!.groups.push({ uid: nextUid(), name: '', description: '', members: [{ issuer: issuers[0] ?? '', claims: [{ key: 'sub', values: [] }] }] })}><Icon name="plus" size={14} />{t('Group')}</button></div>
               {#each model.groups as g, gi (g.uid)}
                 {@const path = `groups.${g.name.trim()}`}
                 <article class="card" class:bad={has(path)}>
                   <div class="grid2">
-                    <label><span class="lbl">Name</span><input class="in mono" bind:value={g.name} placeholder="web-pipelines" /></label>
-                    <label><span class="lbl">Description</span><input class="in" bind:value={g.description} placeholder="optional" /></label>
+                    <label><span class="lbl">{t('Name')}</span><input class="in mono" bind:value={g.name} placeholder="web-pipelines" /></label>
+                    <label><span class="lbl">{t('Description')}</span><input class="in" bind:value={g.description} placeholder={t('optional')} /></label>
                   </div>
                   <FieldError {errors} {path} />
-                  <span class="lbl">Members <span class="dim">(a token matching any member is in the group)</span></span>
+                  <span class="lbl">{t('Members')} <span class="dim">{t('(a token matching any member is in the group)')}</span></span>
                   <MatcherEditor bind:matchers={g.members} {issuers} path="{path}.members" {errors} />
-                  <button class="rm" type="button" onclick={() => model!.groups.splice(gi, 1)}><Icon name="trash" size={14} />Remove group</button>
+                  <button class="rm" type="button" onclick={() => model!.groups.splice(gi, 1)}><Icon name="trash" size={14} />{t('Remove group')}</button>
                 </article>
               {/each}
             </section>
 
             <!-- Roles -->
             <section>
-              <div class="sh"><h2>Roles</h2><button class="btn" type="button" onclick={() => model!.roles.push({ uid: nextUid(), name: '', description: '', rules: [{ zones: [], folders: [], actions: ['dns.read'], hosts: [], types: [] }], rebase_on_save: false, ephemeral_ttl: '', max_changes: '' })}><Icon name="plus" size={14} />Role</button></div>
+              <div class="sh"><h2>{t('Roles')}</h2><button class="btn" type="button" onclick={() => model!.roles.push({ uid: nextUid(), name: '', description: '', rules: [{ zones: [], folders: [], actions: ['dns.read'], hosts: [], types: [] }], rebase_on_save: false, ephemeral_ttl: '', max_changes: '' })}><Icon name="plus" size={14} />{t('Role')}</button></div>
               {#each model.roles as r, ri (r.uid)}
                 {@const path = `roles.${r.name.trim()}`}
                 <article class="card" class:bad={has(path)}>
                   <div class="grid2">
-                    <label><span class="lbl">Name</span><input class="in mono" bind:value={r.name} placeholder="app-cname-writer" /></label>
-                    <label><span class="lbl">Description</span><input class="in" bind:value={r.description} placeholder="optional" /></label>
+                    <label><span class="lbl">{t('Name')}</span><input class="in mono" bind:value={r.name} placeholder="app-cname-writer" /></label>
+                    <label><span class="lbl">{t('Description')}</span><input class="in" bind:value={r.description} placeholder={t('optional')} /></label>
                   </div>
                   <FieldError {errors} {path} />
                   {#each r.rules as rule, k (k)}
                     {@const rp = `${path}.rules[${k}]`}
                     <div class="rule">
-                      <div class="rhead"><span class="eyebrow">Rule {k + 1}</span>{#if r.rules.length > 1}<button class="btn quiet icon" type="button" aria-label="Remove rule" onclick={() => r.rules.splice(k, 1)}><Icon name="x" size={12} /></button>{/if}</div>
-                      <span class="lbl">Zones</span>
-                      <ToggleChips options={p.base.bounds.zones} bind:values={rule.zones} label="Zones" invalid={has(rp + '.zones')} />
+                      <div class="rhead"><span class="eyebrow">{t('Rule {n}', { n: k + 1 })}</span>{#if r.rules.length > 1}<button class="btn quiet icon" type="button" aria-label={t('Remove rule')} onclick={() => r.rules.splice(k, 1)}><Icon name="x" size={12} /></button>{/if}</div>
+                      <span class="lbl">{t('Zones')}</span>
+                      <ToggleChips options={p.base.bounds.zones} bind:values={rule.zones} label={t('Zones')} invalid={has(rp + '.zones')} />
                       <FieldError {errors} path="{rp}.zones" prefix />
                       {#if p.base.bounds.folders?.length || rule.folders.length}
-                        <span class="lbl">Folders <span class="dim">(EuroDNS folders: the rule also applies to the zones in them)</span></span>
-                        <ToggleChips options={[...new Set([...(p.base.bounds.folders ?? []), ...rule.folders])]} bind:values={rule.folders} label="Folders" invalid={has(rp + '.folders')} />
+                        <span class="lbl">{t('Folders')} <span class="dim">{t('(EuroDNS folders: the rule also applies to the zones in them)')}</span></span>
+                        <ToggleChips options={[...new Set([...(p.base.bounds.folders ?? []), ...rule.folders])]} bind:values={rule.folders} label={t('Folders')} invalid={has(rp + '.folders')} />
                         <FieldError {errors} path="{rp}.folders" prefix />
                       {/if}
-                      <span class="lbl">Actions</span>
-                      <ToggleChips options={p.base.bounds.actions} bind:values={rule.actions} label="Actions" danger={['dns.record.adopt']} invalid={has(rp + '.actions')} />
+                      <span class="lbl">{t('Actions')}</span>
+                      <ToggleChips options={p.base.bounds.actions} bind:values={rule.actions} label={t('Actions')} danger={['dns.record.adopt']} invalid={has(rp + '.actions')} />
                       <FieldError {errors} path="{rp}.actions" prefix />
                       <div class="grid2">
-                        <div><span class="lbl">Hosts <span class="dim">(empty = any; * one label, ** several)</span></span><ChipsInput bind:values={rule.hosts} label="Hosts" placeholder="*.staging, _acme-challenge.**" /></div>
-                        <div><span class="lbl">Types <span class="dim">(none = any)</span></span><ToggleChips options={TYPES} bind:values={rule.types} label="Record types" /></div>
+                        <div><span class="lbl">{t('Hosts')} <span class="dim">{t('(empty = any; * one label, ** several)')}</span></span><ChipsInput bind:values={rule.hosts} label={t('Hosts')} placeholder="*.staging, _acme-challenge.**" /></div>
+                        <div><span class="lbl">{t('Types')} <span class="dim">{t('(none = any)')}</span></span><ToggleChips options={TYPES} bind:values={rule.types} label={t('Record types')} /></div>
                       </div>
                     </div>
                   {/each}
-                  <button class="link" type="button" onclick={() => r.rules.push({ zones: [], folders: [], actions: [], hosts: [], types: [] })}><Icon name="plus" size={12} /> rule</button>
+                  <button class="link" type="button" onclick={() => r.rules.push({ zones: [], folders: [], actions: [], hosts: [], types: [] })}><Icon name="plus" size={12} /> {t('rule')}</button>
                   <div class="opts">
-                    <label class="check"><input type="checkbox" bind:checked={r.rebase_on_save} /> Rebase full-zone saves <span class="dim">(ACME clients)</span></label>
-                    <label class="inline"><span class="lbl">Ephemeral TTL</span><input class="in mono short" bind:value={r.ephemeral_ttl} placeholder="24h" />{#if r.ephemeral_ttl && humanDuration(r.ephemeral_ttl) !== r.ephemeral_ttl}<span class="dim">{humanDuration(r.ephemeral_ttl)}</span>{/if}</label>
-                    <label class="inline"><span class="lbl">Max changes / request</span><input class="in mono short" type="number" min="0" bind:value={r.max_changes} placeholder="∞" /></label>
+                    <label class="check"><input type="checkbox" bind:checked={r.rebase_on_save} /> {t('Rebase full-zone saves')} <span class="dim">{t('(ACME clients)')}</span></label>
+                    <label class="inline"><span class="lbl">{t('Ephemeral TTL')}</span><input class="in mono short" bind:value={r.ephemeral_ttl} placeholder="24h" />{#if r.ephemeral_ttl && humanDuration(r.ephemeral_ttl) !== r.ephemeral_ttl}<span class="dim">{humanDuration(r.ephemeral_ttl)}</span>{/if}</label>
+                    <label class="inline"><span class="lbl">{t('Max changes / request')}</span><input class="in mono short" type="number" min="0" bind:value={r.max_changes} placeholder="∞" /></label>
                   </div>
                   <FieldError {errors} path="{path}.ephemeral_ttl" />
-                  <button class="rm" type="button" onclick={() => model!.roles.splice(ri, 1)}><Icon name="trash" size={14} />Remove role</button>
+                  <button class="rm" type="button" onclick={() => model!.roles.splice(ri, 1)}><Icon name="trash" size={14} />{t('Remove role')}</button>
                 </article>
               {/each}
             </section>
 
             <!-- Bindings -->
             <section>
-              <div class="sh"><h2>Bindings</h2><button class="btn" type="button" onclick={() => model!.bindings.push({ uid: nextUid(), role: roleNames[0] ?? '', team_mode: 'fixed', team: '', tf_claim: 'sub', tf_regex: '', tf_prefix: '', groups: [], subjects: [] })}><Icon name="plus" size={14} />Binding</button></div>
+              <div class="sh"><h2>{t('Bindings')}</h2><button class="btn" type="button" onclick={() => model!.bindings.push({ uid: nextUid(), role: roleNames[0] ?? '', team_mode: 'fixed', team: '', tf_claim: 'sub', tf_regex: '', tf_prefix: '', groups: [], subjects: [] })}><Icon name="plus" size={14} />{t('Binding')}</button></div>
               {#each model.bindings as b, bi (b.uid)}
                 {@const path = `bindings[${bi}]`}
                 <article class="card" class:bad={has(path)}>
                   <div class="grant">
-                    <label><span class="lbl">Role</span>
+                    <label><span class="lbl">{t('Role')}</span>
                       <span class="field"><select bind:value={b.role}>{#each roleNames as n (n)}<option value={n}>{n}</option>{/each}{#if b.role && !roleNames.includes(b.role)}<option value={b.role}>{b.role}</option>{/if}</select><span class="chev"><Icon name="chevron" size={12} /></span></span>
                     </label>
                     <span class="at">@</span>
                     {#if b.team_mode === 'fixed'}
-                      <label><span class="lbl">Acting for team</span><input class="in" bind:value={b.team} placeholder="web" /></label>
+                      <label><span class="lbl">{t('Acting for team')}</span><input class="in" bind:value={b.team} placeholder="web" /></label>
                     {:else}
-                      <span class="derived"><span class="lbl">Acting for team</span><span class="mono">{teamLabel('', { claim: b.tf_claim || 'claim', regex: b.tf_regex, prefix: b.tf_prefix })}</span></span>
+                      <span class="derived"><span class="lbl">{t('Acting for team')}</span><span class="mono">{teamLabel('', { claim: b.tf_claim || 'claim', regex: b.tf_regex, prefix: b.tf_prefix })}</span></span>
                     {/if}
                   </div>
                   <FieldError {errors} path="{path}.role" />
                   <FieldError {errors} path="{path}.team" />
-                  <div class="teammode" role="radiogroup" aria-label="Owner team">
-                    <label class="check"><input type="radio" value="fixed" bind:group={b.team_mode} /> Fixed team</label>
-                    <label class="check"><input type="radio" value="claim" bind:group={b.team_mode} /> Team from a claim <span class="dim">(one team per identity)</span></label>
+                  <div class="teammode" role="radiogroup" aria-label={t('Owner team')}>
+                    <label class="check"><input type="radio" value="fixed" bind:group={b.team_mode} /> {t('Fixed team')}</label>
+                    <label class="check"><input type="radio" value="claim" bind:group={b.team_mode} /> {t('Team from a claim')} <span class="dim">{t('(one team per identity)')}</span></label>
                   </div>
                   {#if b.team_mode === 'claim'}
                     <div class="grid3">
-                      <label><span class="lbl">Claim</span><input class="in mono" bind:value={b.tf_claim} placeholder="sub" /></label>
-                      <label><span class="lbl">Regex <span class="dim">(^…$, one capture group)</span></span><input class="in mono" bind:value={b.tf_regex} placeholder="^repo:acme/([^:]+):environment:production$" /></label>
-                      <label><span class="lbl">Prefix <span class="dim">(optional)</span></span><input class="in mono" bind:value={b.tf_prefix} placeholder="ci-" /></label>
+                      <label><span class="lbl">{t('Claim')}</span><input class="in mono" bind:value={b.tf_claim} placeholder="sub" /></label>
+                      <label><span class="lbl">{t('Regex')} <span class="dim">{t('(^…$, one capture group)')}</span></span><input class="in mono" bind:value={b.tf_regex} placeholder="^repo:acme/([^:]+):environment:production$" /></label>
+                      <label><span class="lbl">{t('Prefix')} <span class="dim">{t('(optional)')}</span></span><input class="in mono" bind:value={b.tf_prefix} placeholder="ci-" /></label>
                     </div>
                     <FieldError {errors} path="{path}.team_from" prefix />
-                    <p class="dim small">Team = prefix + lowercased capture. Each matching identity owns its own record sets; it may also create any name its role allows that does not exist yet.</p>
+                    <p class="dim small">{t('Team = prefix + lowercased capture. Each matching identity owns its own record sets; it may also create any name its role allows that does not exist yet.')}</p>
                   {/if}
-                  <span class="lbl">Groups</span>
-                  <ToggleChips options={groupNames} bind:values={b.groups} label="Groups" invalid={has(path + '.groups')} />
+                  <span class="lbl">{t('Groups')}</span>
+                  <ToggleChips options={groupNames} bind:values={b.groups} label={t('Groups')} invalid={has(path + '.groups')} />
                   <FieldError {errors} path="{path}.groups" prefix />
-                  <span class="lbl">Individual subjects</span>
+                  <span class="lbl">{t('Individual subjects')}</span>
                   <MatcherEditor bind:matchers={b.subjects} {issuers} path="{path}.subjects" {errors} noun="subject" />
                   <FieldError {errors} {path} />
-                  <button class="rm" type="button" onclick={() => model!.bindings.splice(bi, 1)}><Icon name="trash" size={14} />Remove binding</button>
+                  <button class="rm" type="button" onclick={() => model!.bindings.splice(bi, 1)}><Icon name="trash" size={14} />{t('Remove binding')}</button>
                 </article>
               {/each}
             </section>
 
             <!-- Virtual keys -->
             <section>
-              <div class="sh"><h2>Virtual keys</h2><button class="btn" type="button" onclick={() => model!.keys.push({ uid: nextUid(), id: '', app_id: '', key_sha256: '', description: '', roles: [], teams: [], expires: '', cidrs: [] })}><Icon name="plus" size={14} />Key</button></div>
+              <div class="sh"><h2>{t('Virtual keys')}</h2><button class="btn" type="button" onclick={() => model!.keys.push({ uid: nextUid(), id: '', app_id: '', key_sha256: '', description: '', roles: [], teams: [], expires: '', cidrs: [] })}><Icon name="plus" size={14} />{t('Key')}</button></div>
               {#each model.keys as k, ki (k.uid)}
                 {@const path = `virtual_keys[${ki}]`}
                 <article class="card" class:bad={has(path)}>
                   <div class="grid2">
-                    <label><span class="lbl">Id</span><input class="in mono" bind:value={k.id} placeholder="caddy-intranet" /></label>
-                    <label><span class="lbl">Description</span><input class="in" bind:value={k.description} placeholder="optional" /></label>
+                    <label><span class="lbl">{t('Id')}</span><input class="in mono" bind:value={k.id} placeholder="caddy-intranet" /></label>
+                    <label><span class="lbl">{t('Description')}</span><input class="in" bind:value={k.description} placeholder={t('optional')} /></label>
                   </div>
                   <FieldError {errors} path="{path}.id" />
                   <div class="secret">
                     {#if k.key_sha256}
-                      <span class="mono dim">app id <b>{k.app_id}</b> · sha256 {k.key_sha256.slice(0, 10)}…</span>
-                      <button class="btn" type="button" disabled={generating === k.uid} onclick={() => generate(k.uid)}>Regenerate</button>
+                      <span class="mono dim">{t('app id')} <b>{k.app_id}</b> · sha256 {k.key_sha256.slice(0, 10)}…</span>
+                      <button class="btn" type="button" disabled={generating === k.uid} onclick={() => generate(k.uid)}>{t('Regenerate')}</button>
                     {:else}
-                      <span class="dim">No key yet. The gate generates it; you see it once, the policy stores only its hash.</span>
-                      <button class="btn primary" type="button" disabled={generating === k.uid} onclick={() => generate(k.uid)}><Icon name="key" size={14} />{generating === k.uid ? 'Generating…' : 'Generate key'}</button>
+                      <span class="dim">{t('No key yet. The gate generates it; you see it once, the policy stores only its hash.')}</span>
+                      <button class="btn primary" type="button" disabled={generating === k.uid} onclick={() => generate(k.uid)}><Icon name="key" size={14} />{generating === k.uid ? t('Generating…') : t('Generate key')}</button>
                     {/if}
                   </div>
                   {#if revealed && revealed.uid === k.uid}
                     <div class="reveal" role="alert">
-                      <p><Icon name="alert" size={14} /> <b>Copy this key now.</b> It will not be shown again and is not saved in the draft. Store it in the client's secret store.</p>
-                      <div class="pair"><span class="lbl">X-APP-ID</span><CopyText text={revealed.app_id} label="app id" /></div>
-                      <div class="pair"><span class="lbl">X-API-KEY</span><CopyText text={revealed.key} label="API key" /></div>
-                      <button class="btn" type="button" onclick={() => (revealed = null)}>I have stored it</button>
+                      <p><Icon name="alert" size={14} /> <b>{t('Copy this key now.')}</b> {t("It will not be shown again and is not saved in the draft. Store it in the client's secret store.")}</p>
+                      <div class="pair"><span class="lbl">X-APP-ID</span><CopyText text={revealed.app_id} label={t('app id')} /></div>
+                      <div class="pair"><span class="lbl">X-API-KEY</span><CopyText text={revealed.key} label={t('API key')} /></div>
+                      <button class="btn" type="button" onclick={() => (revealed = null)}>{t('I have stored it')}</button>
                     </div>
                   {/if}
                   <FieldError {errors} path="{path}.key_sha256" />
-                  <span class="lbl">Roles</span>
-                  <ToggleChips options={roleNames} bind:values={k.roles} label="Roles" invalid={has(path + '.roles')} />
+                  <span class="lbl">{t('Roles')}</span>
+                  <ToggleChips options={roleNames} bind:values={k.roles} label={t('Roles')} invalid={has(path + '.roles')} />
                   <FieldError {errors} path="{path}.roles" prefix />
                   <div class="grid2">
-                    <div><span class="lbl">Teams</span><ChipsInput bind:values={k.teams} label="Teams" placeholder="security" mono={false} /></div>
-                    <label><span class="lbl">Expires</span><input class="in" type="date" bind:value={k.expires} /></label>
+                    <div><span class="lbl">{t('Teams')}</span><ChipsInput bind:values={k.teams} label={t('Teams')} placeholder="security" mono={false} /></div>
+                    <label><span class="lbl">{t('Expires')}</span><input class="in" type="date" bind:value={k.expires} /></label>
                   </div>
-                  <span class="lbl">Allowed source CIDRs</span>
-                  <ChipsInput bind:values={k.cidrs} label="Allowed CIDRs" placeholder="10.0.0.0/8" />
-                  <button class="rm" type="button" onclick={() => model!.keys.splice(ki, 1)}><Icon name="trash" size={14} />Remove key</button>
+                  <span class="lbl">{t('Allowed source CIDRs')}</span>
+                  <ChipsInput bind:values={k.cidrs} label={t('Allowed CIDRs')} placeholder="10.0.0.0/8" />
+                  <button class="rm" type="button" onclick={() => model!.keys.splice(ki, 1)}><Icon name="trash" size={14} />{t('Remove key')}</button>
                 </article>
               {/each}
             </section>
@@ -346,32 +347,32 @@
         </div>
 
         <aside class="submit">
-          <h2>Propose</h2>
+          <h2>{t('Propose')}</h2>
           <dl class="sum">
             {#each summary(p, doc) as [label, c] (label)}
-              <dt>{label}</dt>
+              <dt>{t(label)}</dt>
               <dd class="num">
                 {#if c.add}<span class="add">+{c.add}</span>{/if}
                 {#if c.mod}<span class="mod">~{c.mod}</span>{/if}
                 {#if c.del}<span class="del">−{c.del}</span>{/if}
-                {#if !c.add && !c.mod && !c.del}<span class="dim">unchanged</span>{/if}
+                {#if !c.add && !c.mod && !c.del}<span class="dim">{t('unchanged')}</span>{/if}
               </dd>
             {/each}
           </dl>
           <label>
-            <span class="lbl">Why <span class="req">required</span></span>
-            <textarea class="in" rows="4" bind:value={comment} placeholder="What changes, for whom, and why. Reviewers read this first." class:invalid={errors.some((e) => e.path === 'comment')}></textarea>
+            <span class="lbl">{t('Why')} <span class="req">{t('required')}</span></span>
+            <textarea class="in" rows="4" bind:value={comment} placeholder={t('What changes, for whom, and why. Reviewers read this first.')} class:invalid={errors.some((e) => e.path === 'comment')}></textarea>
           </label>
           <FieldError {errors} path="comment" />
           {#if errors.length && !(errors.length === 1 && errors[0]?.path === 'comment')}
             <div class="errsum" role="alert">
-              <b>{errors.length} problem{errors.length > 1 ? 's' : ''} to fix</b>
-              <ul>{#each errors as e, i (i)}<li><button type="button" onclick={() => jump(e.path)}><span class="mono">{e.path || 'document'}</span> {e.message}</button></li>{/each}</ul>
+              <b>{t(errors.length > 1 ? '{n} problems to fix' : '{n} problem to fix', { n: errors.length })}</b>
+              <ul>{#each errors as e, i (i)}<li><button type="button" onclick={() => jump(e.path)}><span class="mono">{e.path || t('document')}</span> {e.message}</button></li>{/each}</ul>
             </div>
           {/if}
           {#if failure}<p class="fail">{failure}</p>{/if}
-          <button class="btn primary wide" type="button" disabled={submitting} onclick={submit}>{submitting ? 'Sending…' : p.settings.require_approval ? 'Send for review' : 'Propose'}</button>
-          <p class="dim small">{p.settings.require_approval ? 'Another policy approver must approve it before it can be activated.' : 'You can activate it yourself once proposed.'}</p>
+          <button class="btn primary wide" type="button" disabled={submitting} onclick={submit}>{submitting ? t('Sending…') : p.settings.require_approval ? t('Send for review') : t('Propose')}</button>
+          <p class="dim small">{p.settings.require_approval ? t('Another policy approver must approve it before it can be activated.') : t('You can activate it yourself once proposed.')}</p>
         </aside>
       </div>
     {/if}

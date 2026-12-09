@@ -4,7 +4,8 @@
   import { href, journalHref, policyHref, zoneHref } from '../lib/router.svelte';
   import { clock } from '../lib/clock.svelte';
   import { relative } from '../lib/format';
-  import { plural, STALE_SYNC_MS } from '../lib/zones';
+  import { STALE_SYNC_MS } from '../lib/zones';
+  import { t, num } from '../lib/i18n';
   import { forbidden, policyState } from '../lib/policy.svelte';
   import Icon from './Icon.svelte';
   import Seal from './Seal.svelte';
@@ -48,7 +49,6 @@
   // One zone: open it filtered; several: the zones page filtered.
   const where = (list: ZoneSummary[], status: string) =>
     list.length === 1 ? zoneHref(list[0]!.zone, { status }) : href('/', { filter: 'attention' });
-  const inZones = (list: ZoneSummary[]) => (list.length === 1 ? `in ${list[0]!.zone}` : `in ${list.length} zones`);
   const n = (c: Count) => (c.more ? `${c.n}+` : String(c.n));
 
   type Item = { key: string; tone: 'wax' | 'brass'; text: string; href: string; action: string };
@@ -56,25 +56,36 @@
     const out: Item[] = [];
     if (drifted.length) {
       const k = sum(drifted, 'tainted');
-      out.push({ key: 'drift', tone: 'wax', text: `${plural(k, 'record set')} drifted ${inZones(drifted)}`, href: where(drifted, 'attention'), action: 'Review' });
+      const text =
+        drifted.length === 1
+          ? t(k === 1 ? '{n} record set drifted in {zone}' : '{n} record sets drifted in {zone}', { n: num(k), zone: drifted[0]!.zone })
+          : t('{n} record sets drifted in {count} zones', { n: num(k), count: drifted.length });
+      out.push({ key: 'drift', tone: 'wax', text, href: where(drifted, 'attention'), action: t('Review') });
     }
     if (pending.length) {
       const k = sum(pending, 'pending');
-      out.push({ key: 'pending', tone: 'brass', text: `${plural(k, 'write')} pending confirmation ${inZones(pending)}`, href: where(pending, 'attention'), action: 'Review' });
+      const text =
+        pending.length === 1
+          ? t(k === 1 ? '{n} write pending confirmation in {zone}' : '{n} writes pending confirmation in {zone}', { n: num(k), zone: pending[0]!.zone })
+          : t('{n} writes pending confirmation in {count} zones', { n: num(k), count: pending.length });
+      out.push({ key: 'pending', tone: 'brass', text, href: where(pending, 'attention'), action: t('Review') });
     }
     if (refused && refused.n > 0)
-      out.push({ key: 'deny', tone: 'wax', text: `${n(refused)} refused ${refused.n === 1 && !refused.more ? 'request' : 'requests'} in the last 24 hours`, href: journalHref({ decision: 'deny', period: '24h' }), action: 'Open the journal' });
+      out.push({ key: 'deny', tone: 'wax', text: t(refused.n === 1 && !refused.more ? '{n} refused request in the last 24 hours' : '{n} refused requests in the last 24 hours', { n: n(refused) }), href: journalHref({ decision: 'deny', period: '24h' }), action: t('Open the journal') });
     if (failed && failed.n > 0)
-      out.push({ key: 'error', tone: 'brass', text: `${n(failed)} failed ${failed.n === 1 && !failed.more ? 'request' : 'requests'} in the last 24 hours`, href: journalHref({ decision: 'error', period: '24h' }), action: 'Open the journal' });
+      out.push({ key: 'error', tone: 'brass', text: t(failed.n === 1 && !failed.more ? '{n} failed request in the last 24 hours' : '{n} failed requests in the last 24 hours', { n: n(failed) }), href: journalHref({ decision: 'error', period: '24h' }), action: t('Open the journal') });
     if (discovery?.enabled && discovery.error)
-      out.push({ key: 'discovery', tone: 'brass', text: `Zone discovery failed: ${discovery.error}`, href: policyHref(), action: 'See the policy' });
+      out.push({ key: 'discovery', tone: 'brass', text: t('Zone discovery failed: {error}', { error: discovery.error }), href: policyHref(), action: t('See the policy') });
     if (stale.length)
       out.push({
         key: 'stale',
         tone: 'brass',
-        text: stale.length === 1 ? `${stale[0]!.zone} not synced for over 30 minutes` : `${stale.length} zones not synced for over 30 minutes`,
+        text:
+          stale.length === 1
+            ? t('{zone} not synced for over 30 minutes', { zone: stale[0]!.zone })
+            : t('{n} zones not synced for over 30 minutes', { n: stale.length }),
         href: stale.length === 1 ? zoneHref(stale[0]!.zone) : href('/', { filter: 'managed' }),
-        action: 'Open',
+        action: t('Open'),
       });
     return out;
   });
@@ -87,7 +98,7 @@
   </span>
   <div class="text">
     {#if items.length}
-      <h2 id="health-title">{items.length === 1 ? '1 thing needs attention' : `${items.length} things need attention`}</h2>
+      <h2 id="health-title">{items.length === 1 ? t('1 thing needs attention') : t('{n} things need attention', { n: items.length })}</h2>
       <ul>
         {#each items as it (it.key)}
           <li class={it.tone}>
@@ -97,13 +108,15 @@
         {/each}
       </ul>
     {:else if settled}
-      <h2 id="health-title">All good</h2>
+      <h2 id="health-title">{t('All good')}</h2>
       <p>
-        Every managed record set matches the DNS provider{journalHidden ? '' : ', and nothing was refused or failed in the last 24 hours'}.
-        {#if oldestSync}Oldest zone sync: {relative(oldestSync, clock.now)}.{/if}
+        {journalHidden
+          ? t('Every managed record set matches the DNS provider.')
+          : t('Every managed record set matches the DNS provider, and nothing was refused or failed in the last 24 hours.')}
+        {#if oldestSync}{t('Oldest zone sync: {when}.', { when: relative(oldestSync, clock.now) })}{/if}
       </p>
     {:else}
-      <h2 id="health-title" class="sr-only">Checking</h2>
+      <h2 id="health-title" class="sr-only">{t('Checking')}</h2>
       <div class="skeleton line"></div>
     {/if}
   </div>

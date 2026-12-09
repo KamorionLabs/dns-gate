@@ -10,6 +10,7 @@
   import ActorChip from '../components/ActorChip.svelte';
   import RelTime from '../components/RelTime.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let { id }: { id: string } = $props();
 
@@ -45,7 +46,7 @@
   async function act(kind: 'approve' | 'reject' | 'activate' | 'rollback') {
     if (!rev) return;
     if (kind === 'reject' && !note.trim()) {
-      actionError = 'Say why you reject it: the author will read it.';
+      actionError = t('Say why you reject it: the author will read it.');
       return;
     }
     busy = kind;
@@ -68,15 +69,15 @@
   }
 </script>
 
-<PolicyFrame tab="proposals" title="Revision {id}">
+<PolicyFrame tab="proposals" title={t('Revision {id}', { id })}>
   {#snippet children(p)}
     {#if error}
-      <div class="empty"><strong>This revision could not be loaded</strong>{error}</div>
+      <div class="empty"><strong>{t('This revision could not be loaded')}</strong>{error}</div>
     {:else if !rev}
       <div class="skeleton bar"></div>
     {:else}
       {@const c = can(p)}
-      <a class="back" href={policyHref('proposals')}><Icon name="arrow" size={12} /> All revisions</a>
+      <a class="back" href={policyHref('proposals')}><Icon name="arrow" size={12} /> {t('All revisions')}</a>
 
       <div class="layout">
         <div class="main">
@@ -85,20 +86,20 @@
               <span class="mono id">{rev.id}</span>
               <RevisionBadge status={rev.status} stale={rev.stale} />
             </div>
-            <blockquote>{rev.comment ?? 'No comment'}</blockquote>
+            <blockquote>{rev.comment ?? t('No comment')}</blockquote>
             <div class="by">
-              <ActorChip actor={rev.author} /> proposed <RelTime iso={rev.created_at} />
-              {#if rev.parent_id}<span class="dim">· based on <a class="mono" href={proposalHref(rev.parent_id)}>{rev.parent_id}</a></span>{/if}
+              <ActorChip actor={rev.author} /> {t('proposed')} <RelTime iso={rev.created_at} />
+              {#if rev.parent_id}<span class="dim">· {t('based on')} <a class="mono" href={proposalHref(rev.parent_id)}>{rev.parent_id}</a></span>{/if}
             </div>
             {#if rev.stale}
-              <p class="stale"><Icon name="alert" size={14} /> The policy changed since this revision was drafted (active is now {p.active?.id ?? 'none'}). The diff and impact below are computed against the active revision; check nothing is undone by accident.</p>
+              <p class="stale"><Icon name="alert" size={14} /> {t('The policy changed since this revision was drafted (active is now {active}). The diff and impact below are computed against the active revision; check nothing is undone by accident.', { active: p.active?.id ?? t('none') })}</p>
             {/if}
           </header>
 
           <section>
-            <h2>Impact</h2>
+            <h2>{t('Impact')}</h2>
             {#if impact.length === 0}
-              <p class="dim">No change in effective permissions.</p>
+              <p class="dim">{t('No change in effective permissions.')}</p>
             {:else}
               <ul class="impact">
                 {#each impact as it, i (i)}
@@ -110,7 +111,7 @@
                         {it.who}{#if it.role} · {it.role}{/if}{#if it.zones?.length} · {it.zones.join(', ')}{/if}{#if it.actions?.length} · {it.actions.join(', ')}{/if}
                       </p>
                     </div>
-                    <span class="kind">{it.kind === 'gain' ? 'gains' : it.kind === 'loss' ? 'loses' : 'warning'}</span>
+                    <span class="kind">{it.kind === 'gain' ? t('gains') : it.kind === 'loss' ? t('loses') : t('warning')}</span>
                   </li>
                 {/each}
               </ul>
@@ -119,55 +120,55 @@
 
           <section>
             <div class="sh">
-              <h2>Changes</h2>
-              <a class="dl" href={exportURL(rev.id)} download="{rev.id}.yaml"><Icon name="download" size={14} />Export YAML</a>
+              <h2>{t('Changes')}</h2>
+              <a class="dl" href={exportURL(rev.id)} download="{rev.id}.yaml"><Icon name="download" size={14} />{t('Export YAML')}</a>
             </div>
-            {#if rev.diff_yaml.trim()}<DiffView diff={rev.diff_yaml} />{:else}<p class="dim">Identical to its parent.</p>{/if}
-            <button class="link" type="button" onclick={() => (showDoc = !showDoc)}>{showDoc ? 'Hide' : 'Show'} the full managed document</button>
+            {#if rev.diff_yaml.trim()}<DiffView diff={rev.diff_yaml} />{:else}<p class="dim">{t('Identical to its parent.')}</p>{/if}
+            <button class="link" type="button" onclick={() => (showDoc = !showDoc)}>{showDoc ? t('Hide the full managed document') : t('Show the full managed document')}</button>
             {#if showDoc}<pre class="yaml mono">{toYAML(rev.document)}</pre>{/if}
           </section>
         </div>
 
         <aside class="side">
           <section class="decisions">
-            <h2>Review</h2>
+            <h2>{t('Review')}</h2>
             <ol class="trail">
-              <li class="done"><span class="node"></span><div><ActorChip actor={rev.author} quiet /> proposed <RelTime iso={rev.created_at} /></div></li>
+              <li class="done"><span class="node"></span><div><ActorChip actor={rev.author} quiet /> {t('proposed')} <RelTime iso={rev.created_at} /></div></li>
               {#each rev.approvals ?? [] as a, i (i)}
                 <li class={a.decision}>
                   <span class="node"></span>
                   <div>
-                    <ActorChip actor={a.by} quiet /> {a.decision === 'approve' ? 'approved' : 'rejected'} <RelTime iso={a.at} />
+                    <ActorChip actor={a.by} quiet /> {a.decision === 'approve' ? t('approved') : t('rejected')} <RelTime iso={a.at} />
                     {#if a.comment}<p class="say">“{a.comment}”</p>{/if}
                   </div>
                 </li>
               {/each}
               {#if rev.activated_at && rev.activated_by}
-                <li class="activated"><span class="node"></span><div><ActorChip actor={rev.activated_by} quiet /> activated <RelTime iso={rev.activated_at} /></div></li>
+                <li class="activated"><span class="node"></span><div><ActorChip actor={rev.activated_by} quiet /> {t('activated')} <RelTime iso={rev.activated_at} /></div></li>
               {:else if rev.status === 'proposed'}
-                <li class="wait"><span class="node"></span><div class="dim">{p.settings.require_approval ? 'Waiting for another policy approver' : 'Waiting for activation'}</div></li>
+                <li class="wait"><span class="node"></span><div class="dim">{p.settings.require_approval ? t('Waiting for another policy approver') : t('Waiting for activation')}</div></li>
               {:else if rev.status === 'approved'}
-                <li class="wait"><span class="node"></span><div class="dim">Approved, not active yet</div></li>
+                <li class="wait"><span class="node"></span><div class="dim">{t('Approved, not active yet')}</div></li>
               {/if}
             </ol>
 
             {#if c.decide}
-              <label class="lbl" for="note">Comment <span class="dim">(required to reject)</span></label>
-              <textarea id="note" class="in" rows="3" bind:value={note} placeholder="What you checked, or what must change"></textarea>
+              <label class="lbl" for="note">{t('Comment')} <span class="dim">{t('(required to reject)')}</span></label>
+              <textarea id="note" class="in" rows="3" bind:value={note} placeholder={t('What you checked, or what must change')}></textarea>
               <div class="actions">
-                <button class="btn approve" type="button" disabled={!!busy} onclick={() => act('approve')}><Icon name="check" size={14} />{busy === 'approve' ? 'Approving…' : 'Approve'}</button>
-                <button class="btn reject" type="button" disabled={!!busy} onclick={() => act('reject')}>{busy === 'reject' ? 'Rejecting…' : 'Reject'}</button>
+                <button class="btn approve" type="button" disabled={!!busy} onclick={() => act('approve')}><Icon name="check" size={14} />{busy === 'approve' ? t('Approving…') : t('Approve')}</button>
+                <button class="btn reject" type="button" disabled={!!busy} onclick={() => act('reject')}>{busy === 'reject' ? t('Rejecting…') : t('Reject')}</button>
               </div>
             {:else if mine && rev.status === 'proposed' && p.settings.require_approval}
-              <p class="dim small">You wrote this revision: another policy approver has to review it.</p>
+              <p class="dim small">{t('You wrote this revision: another policy approver has to review it.')}</p>
             {/if}
             {#if c.activate}
-              <button class="btn primary wide" type="button" disabled={!!busy} onclick={() => act('activate')}><Icon name="shield" size={14} />{busy === 'activate' ? 'Activating…' : 'Activate now'}</button>
-              <p class="dim small">Takes effect on the next request; the current active revision becomes history.</p>
+              <button class="btn primary wide" type="button" disabled={!!busy} onclick={() => act('activate')}><Icon name="shield" size={14} />{busy === 'activate' ? t('Activating…') : t('Activate now')}</button>
+              <p class="dim small">{t('Takes effect on the next request; the current active revision becomes history.')}</p>
             {/if}
             {#if c.rollback}
-              <button class="btn wide" type="button" disabled={!!busy} onclick={() => act('rollback')}><Icon name="undo" size={14} />Roll back to this revision</button>
-              <p class="dim small">Creates a new proposal with this document; it goes through review like any other.</p>
+              <button class="btn wide" type="button" disabled={!!busy} onclick={() => act('rollback')}><Icon name="undo" size={14} />{t('Roll back to this revision')}</button>
+              <p class="dim small">{t('Creates a new proposal with this document; it goes through review like any other.')}</p>
             {/if}
             {#if actionError}<p class="fail">{actionError}</p>{/if}
           </section>

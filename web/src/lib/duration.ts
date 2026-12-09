@@ -1,5 +1,6 @@
 // Human-friendly durations: "1 h", "15 min", "10 s" instead of Go duration
 // strings ("1h0m0s") or bare seconds.
+import { t } from './i18n';
 
 const UNITS: [number, string][] = [
   [86400, 'd'],
@@ -18,7 +19,7 @@ export function humanSeconds(total: number): string {
     if (rest >= size && parts.length < 2) {
       const n = Math.floor(rest / size);
       rest -= n * size;
-      parts.push(`${n} ${unit}`);
+      parts.push(unit === 'd' ? t('{n} d', { n }) : `${n} ${unit}`);
     } else if (parts.length) break;
   }
   return parts.length ? parts.join(' ') : '0 s';
