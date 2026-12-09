@@ -88,6 +88,9 @@ func TestValidationErrors(t *testing.T) {
 		"ui without key":   base + "ui: {enabled: true, issuer: ci, client_id: x, redirect_url: https://gate.example.com/auth/callback}\n",
 		"ui bad redirect":  base + "ui: {enabled: true, issuer: ci, client_id: x, redirect_url: https://gate.example.com/cb}\n",
 		"binding no claim": strings.Replace(base, `claims: {sub: "repo:acme/web:*"}`, "claims: {}", 1),
+		"ui bad locale":    base + "ui: {locale: de}\n",
+		"ui bad theme":     base + "ui: {theme: neon}\n",
+		"ui bad instance":  base + "ui: {instance_name: \"<b>x</b>\"}\n",
 	}
 	for name, doc := range cases {
 		e := map[string]string{"EURODNS_API_KEY": "k"}
@@ -799,5 +802,22 @@ func TestPropagation(t *testing.T) {
 		if _, err := Parse([]byte(base+doc), key); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestUIPresentationDefaults(t *testing.T) {
+	c, err := Parse([]byte(base), env(map[string]string{"EURODNS_API_KEY": "k"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.UI.Locale != "en" || c.UI.Theme != "ledger" || c.UI.InstanceName != "" {
+		t.Errorf("defaults: %q %q %q", c.UI.Locale, c.UI.Theme, c.UI.InstanceName)
+	}
+	c, err = Parse([]byte(base+"ui: {locale: fr, theme: kamorion, instance_name: Homebox}\n"), env(map[string]string{"EURODNS_API_KEY": "k"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.UI.Locale != "fr" || c.UI.Theme != "kamorion" || c.UI.InstanceName != "Homebox" {
+		t.Errorf("set: %q %q %q", c.UI.Locale, c.UI.Theme, c.UI.InstanceName)
 	}
 }

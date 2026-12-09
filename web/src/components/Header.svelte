@@ -9,6 +9,7 @@
   import { identityLabel } from '../lib/identity';
   import Icon from './Icon.svelte';
   import Seal from './Seal.svelte';
+  import { t } from '../lib/i18n';
 
   let { me }: { me: Me | null } = $props();
   let theme = $state<Theme>(initialTheme());
@@ -52,23 +53,29 @@
 <header class="bar">
   <div class="inner">
     <a class="mark" href={href('/')}>
-      <Seal status="managed" size={18} />
-      <span class="word">dns<span class="dim">-gate</span></span>
+      {#if me?.ui?.theme === 'kamorion'}
+        <img class="logo" src="kamorion-logo.png" alt="" width="22" height="22" />
+        <span class="brand">DNS Kamorion</span>
+      {:else}
+        <Seal status="managed" size={18} />
+        <span class="word">dns<span class="dim">-gate</span></span>
+      {/if}
     </a>
+    {#if me?.ui?.instance_name}<span class="instance">{t('{name} instance', { name: me.ui.instance_name })}</span>{/if}
 
-    <nav aria-label="Sections">
-      <a href={href('/')} aria-current={section === 'zones' ? 'page' : undefined}>Zones</a>
-      <a href={href('/journal')} aria-current={section === 'journal' ? 'page' : undefined}>Journal</a>
-      <a href={teamsHref()} aria-current={section === 'teams' ? 'page' : undefined} title={inbox.count ? `${inbox.count} transfer${inbox.count === 1 ? '' : 's'} waiting for your decision` : undefined}>
-        Teams{#if inbox.count}<span class="dot" aria-label="{inbox.count} transfers waiting for your decision"></span>{/if}
+    <nav aria-label={t('Sections')}>
+      <a href={href('/')} aria-current={section === 'zones' ? 'page' : undefined}>{t('Zones')}</a>
+      <a href={href('/journal')} aria-current={section === 'journal' ? 'page' : undefined}>{t('Journal')}</a>
+      <a href={teamsHref()} aria-current={section === 'teams' ? 'page' : undefined} title={inbox.count ? t(inbox.count === 1 ? '{n} transfer waiting for your decision' : '{n} transfers waiting for your decision', { n: inbox.count }) : undefined}>
+        {t('Teams')}{#if inbox.count}<span class="dot" aria-label={t(inbox.count === 1 ? '{n} transfer waiting for your decision' : '{n} transfers waiting for your decision', { n: inbox.count })}></span>{/if}
       </a>
-      <a href={href('/policy')} aria-current={section === 'policy' ? 'page' : undefined}>Policy</a>
-      <a href={connectHref()} aria-current={section === 'connect' ? 'page' : undefined}>Connect</a>
+      <a href={href('/policy')} aria-current={section === 'policy' ? 'page' : undefined}>{t('Policy')}</a>
+      <a href={connectHref()} aria-current={section === 'connect' ? 'page' : undefined}>{t('Connect')}</a>
     </nav>
 
     <div class="tools">
-      {#if usingFixtures}<span class="demo" title="Fixture data, no backend">Demo data</span>{/if}
-      <button class="btn quiet icon" type="button" onclick={toggleTheme} aria-label="Switch to {theme === 'dark' ? 'light' : 'dark'} theme">
+      {#if usingFixtures}<span class="demo" title={t('Fixture data, no backend')}>{t('Demo data')}</span>{/if}
+      <button class="btn quiet icon" type="button" onclick={toggleTheme} aria-label={t(theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme')}>
         <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
       </button>
       {#if me}
@@ -86,26 +93,26 @@
                 <span class="eyebrow">{categoryLabel[me.category]}</span>
               </div>
               <dl>
-                <dt class="eyebrow">Teams</dt>
-                <dd>{#each me.teams as t (t)}<span class="tag" title={t === me.default_team ? 'Default team: new record sets go to it' : undefined}>{t}{#if t === me.default_team && me.teams.length > 1} · default{/if}</span>{:else}<span class="sub">none</span>{/each}</dd>
+                <dt class="eyebrow">{t('Teams')}</dt>
+                <dd>{#each me.teams as tm (tm)}<span class="tag" title={tm === me.default_team ? t('Default team: new record sets go to it') : undefined}>{tm}{#if tm === me.default_team && me.teams.length > 1} · {t('default')}{/if}</span>{:else}<span class="sub">{t('none')}</span>{/each}</dd>
                 {#if me.groups?.length}
-                  <dt class="eyebrow">Groups</dt>
+                  <dt class="eyebrow">{t('Groups')}</dt>
                   <dd>{#each me.groups as g (g)}<span class="tag role">{g}</span>{/each}</dd>
                 {/if}
-                <dt class="eyebrow">Roles</dt>
-                <dd>{#each me.roles as r (r)}<span class="tag role">{r}</span>{:else}<span class="sub">none</span>{/each}</dd>
+                <dt class="eyebrow">{t('Roles')}</dt>
+                <dd>{#each me.roles as r (r)}<span class="tag role">{r}</span>{:else}<span class="sub">{t('none')}</span>{/each}</dd>
               </dl>
               {#if me.permissions}
                 <div class="can">
-                  <p class="eyebrow">What you can do</p>
+                  <p class="eyebrow">{t('What you can do')}</p>
                   <ul>
-                    {#each can as c (c)}<li>{c}</li>{:else}<li class="sub">Nothing yet: ask a policy administrator for a role.</li>{/each}
+                    {#each can as c (c)}<li>{c}</li>{:else}<li class="sub">{t('Nothing yet: ask a policy administrator for a role.')}</li>{/each}
                   </ul>
                 </div>
               {/if}
-              <a class="item" role="menuitem" href={connectHref()} onclick={() => (open = false)}><Icon name="arrow" size={14} /> Connect your tools</a>
+              <a class="item" role="menuitem" href={connectHref()} onclick={() => (open = false)}><Icon name="arrow" size={14} /> {t('Connect your tools')}</a>
               <form method="post" action="/auth/logout">
-                <button class="item signout" type="submit" role="menuitem"><Icon name="logout" size={14} /> Sign out</button>
+                <button class="item signout" type="submit" role="menuitem"><Icon name="logout" size={14} /> {t('Sign out')}</button>
               </form>
             </div>
           {/if}
@@ -149,6 +156,31 @@
   .dim {
     color: var(--ink-3);
     font-weight: 500;
+  }
+  .logo {
+    display: block;
+  }
+  :global(:root[data-theme='dark']) .logo {
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px;
+  }
+  .brand {
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--seal-ink);
+  }
+  .instance {
+    margin-left: calc(-1 * var(--s5));
+    font-size: var(--t-caption);
+    font-weight: 500;
+    color: var(--ink-3);
+    background: var(--well);
+    border-radius: 999px;
+    padding: 3px 10px;
+    white-space: nowrap;
   }
   nav {
     display: flex;
