@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { AuditEntry, AuditQuery, ZoneSummary } from '../lib/types';
   import { router } from '../lib/router.svelte';
@@ -6,6 +7,7 @@
   import { isRead } from '../lib/journal';
   import AuditItem from '../components/AuditItem.svelte';
   import KAuditRow from '../components/kjournal/KAuditRow.svelte';
+  import { inKind, kindFromDecision, type ActivityKind } from '../components/kjournal/diffline';
   import { look } from '../lib/look.svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../lib/i18n';
@@ -29,6 +31,14 @@
     { key: 'error', label: 'Failed' },
   ];
 
+  // Kamorion tabs, by kind of event, counted over the loaded entries.
+  const kinds: { key: ActivityKind; label: string }[] = [
+    { key: '', label: 'Everything' },
+    { key: 'change', label: 'Record changes' },
+    { key: 'transfer', label: 'Adoptions and transfers' },
+    { key: 'refused', label: 'Refusals and failures' },
+  ];
+
   const PAGE = 25;
   let zones = $state<ZoneSummary[]>([]);
   let entries = $state<AuditEntry[] | null>(null);
@@ -50,13 +60,16 @@
     period: p('period'),
   });
 
+  // The Kamorion layout only filters by zone and actor; its tabs filter what is loaded.
+  const kam = $derived(look.brand === 'kamorion');
+
   function buildQuery(): AuditQuery {
-    const period = periods.find((x) => x.key === filters.period);
+    const period = kam ? undefined : periods.find((x) => x.key === filters.period);
     return {
       zone: filters.zone || undefined,
       subject: filters.subject || undefined,
-      category: filters.category || undefined,
-      decision: filters.decision || undefined,
+      category: (!kam && filters.category) || undefined,
+      decision: (!kam && filters.decision) || undefined,
       since: period?.minutes ? new Date(Date.now() - period.minutes * 60_000).toISOString() : undefined,
       limit: PAGE,
     };
@@ -64,7 +77,7 @@
 
   // Reads and dry runs are hidden unless asked for; pages are fetched until
   // enough writes, refusals and drift events show (or a few pages were read).
-  const includeReads = $derived(p('reads') === '1');
+  const includeReads = $derived(!kam && p('reads') === '1');
   let generation = 0;
 
   async function fill(q: AuditQuery, from: string | undefined, gen: number, start: AuditEntry[]) {
@@ -83,9 +96,13 @@
     cursor = next;
   }
 
+  // Fetches again only when the query changes, not on a Kamorion tab switch.
+  const queryKey = $derived(
+    JSON.stringify([filters.zone, filters.subject, includeReads, ...(kam ? [] : [filters.category, filters.decision, filters.period])]),
+  );
   $effect(() => {
-    const q = buildQuery();
-    void includeReads;
+    void queryKey;
+    const q = untrack(buildQuery);
     const gen = ++generation;
     entries = null;
     error = null;
@@ -132,9 +149,15 @@
   const hiddenReads = $derived((entries?.length ?? 0) - shown.length);
   const refused = $derived(shown.filter((e) => e.decision !== 'allow').length);
   const active = $derived(Object.values(filters).some(Boolean));
+  // An older link with a decision filter lands on the nearest tab.
+  const kind = $derived.by((): ActivityKind => {
+    const k = p('kind');
+    return k && kinds.some((x) => x.key === k) ? (k as ActivityKind) : kindFromDecision(filters.decision);
+  });
+  const kshown = $derived(shown.filter((e) => inKind(e, kind)));
 </script>
 
-{#snippet controls(withDecision: boolean)}
+{#snippet controls()}
   <label class="field">
     <span class="sr-only">{t('Zone')}</span>
     <select value={filters.zone} onchange={(e) => router.setParams({ zone: e.currentTarget.value || undefined })}>
@@ -153,13 +176,11 @@
       <button type="button" role="radio" aria-checked={filters.category === c.key} onclick={() => router.setParams({ category: c.key || undefined })}>{t(c.label)}</button>
     {/each}
   </div>
-  {#if withDecision}
-    <div class="seg" role="radiogroup" aria-label={t('Decision')}>
-      {#each decisions as d (d.key)}
-        <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
-      {/each}
-    </div>
-  {/if}
+  <div class="seg" role="radiogroup" aria-label={t('Decision')}>
+    {#each decisions as d (d.key)}
+      <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
+    {/each}
+  </div>
   <label class="field">
     <span class="sr-only">{t('Period')}</span>
     <select value={filters.period} onchange={(e) => router.setParams({ period: e.currentTarget.value || undefined })}>
@@ -199,17 +220,31 @@
   <header class="khead">
     <p class="keyebrow">{t('Journal')}</p>
     <h1 class="kh1">{t('Activity')}</h1>
-    <p class="klead">{t('Every write, refusal and drift, newest first')}{#if entries}<span class="sep" aria-hidden="true">{' · '}</span>{@render summary()}{/if}</p>
+    <p class="klead">{t('Everything that happened on the zones: changes, adoptions, transfers between teams and refusals.')}</p>
   </header>
 
   <section class="kcard">
-    <div class="ktabs" role="tablist" aria-label={t('Decision')}>
-      {#each decisions as d (d.key)}
-        <button type="button" role="tab" class={d.key} aria-selected={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
-      {/each}
+    <div class="kfilters">
+      <label class="field ksearch">
+        <Icon name="search" size={14} />
+        <span class="sr-only">{t('Actor')}</span>
+        <input type="search" placeholder={t('Actor: role, repo, email, key…')} value={subjectInput} oninput={(e) => onSubject(e.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="sr-only">{t('Zone')}</span>
+        <select value={filters.zone} onchange={(e) => router.setParams({ zone: e.currentTarget.value || undefined })}>
+          <option value="">{t('All zones')}</option>
+          {#each zones as z (z.zone)}<option value={z.zone}>{z.zone}</option>{/each}
+        </select>
+        <span class="chev"><Icon name="chevron" size={12} /></span>
+      </label>
     </div>
-    <div class="filters kfilters">
-    {@render controls(false)}
+    <div class="ktabs" role="tablist" aria-label={t('Kind of event')}>
+      {#each kinds as k (k.key)}
+        <button type="button" role="tab" aria-selected={kind === k.key} onclick={() => router.setParams({ kind: k.key || undefined, decision: undefined })}
+          >{t(k.label)} <span class="kcount num">{#if entries}{shown.filter((e) => inKind(e, k.key)).length}{cursor ? '+' : ''}{/if}</span></button
+        >
+      {/each}
     </div>
     <div class="kbody">
       {#if error}
@@ -218,13 +253,14 @@
         <div class="loading">
           {#each [0, 1, 2] as i (i)}<div class="skeleton row"></div>{/each}
         </div>
-      {:else if shown.length === 0}
+      {:else if kshown.length === 0}
         <div class="empty">
           <strong>{t('Nothing recorded')}</strong>
-          {#if hiddenReads}{t('Only reads match these filters: turn on Include reads to see them.')}{:else}{t('No event matches these filters.')}{/if}
+          {t('No event matches these filters.')}
         </div>
+        {@render more()}
       {:else}
-        {#each shown as e (e.request_id + e.time)}<KAuditRow entry={e} />{/each}
+        {#each kshown as e (e.request_id + e.time)}<KAuditRow entry={e} />{/each}
         {@render more()}
       {/if}
     </div>
@@ -241,7 +277,7 @@
 </header>
 
 <div class="filters">
-{@render controls(true)}
+{@render controls()}
 </div>
 
 {#if error}
@@ -413,7 +449,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px;
-    padding: 0 var(--s5);
+    padding: 0 var(--s6);
     border-bottom: 1px solid var(--rule);
   }
   .ktabs button {
@@ -430,13 +466,38 @@
   }
   .ktabs button[aria-selected='true'] {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 500;
     border-bottom-color: var(--accent);
   }
+  .kcount {
+    margin-left: 2px;
+    color: var(--ink-4);
+    font-size: 12px;
+  }
   .kfilters {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
     padding: var(--s4) var(--s6);
-    margin: 0;
-    border-bottom: 0;
+  }
+  .kfilters .field {
+    height: 40px;
+    padding: 0 var(--s3);
+    border-radius: 10px;
+    background: var(--well);
+    border-color: transparent;
+  }
+  .kfilters .field :is(input, select) {
+    font: inherit;
+    color: var(--ink);
+  }
+  .ksearch {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink-3);
+  }
+  .ksearch input {
+    width: 100%;
   }
   .kbody .loading {
     padding: 0 var(--s6) var(--s6);

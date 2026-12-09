@@ -3,11 +3,11 @@
   import { api } from '../../lib/api';
   import type { Me, TeamDetail, TeamList, Transfer } from '../../lib/types';
   import { teamHref, transfersHref, zoneHref } from '../../lib/router.svelte';
-  import { concreteTeams, teamOrigin } from '../../lib/teams';
+  import { concreteTeams } from '../../lib/teams';
+  import { teamLabel } from '../../lib/teamLabel';
   import { describePermissions } from '../../lib/permissions';
   import { memberLabel } from '../../lib/audience';
   import { inbox } from '../../lib/inbox.svelte';
-  import TeamKindBadge from '../teams/TeamKindBadge.svelte';
   import TransferItem from '../teams/TransferItem.svelte';
   import Icon from '../Icon.svelte';
   import { num, t } from '../../lib/i18n';
@@ -46,6 +46,22 @@
   const color = (name: string) => colors[ranked.indexOf(name)] ?? 'var(--ink-4)';
 
   const SHOWN = 5;
+
+  // Avatar colours of the mockup; a stable hash keeps each member on one colour.
+  const AVATARS = ['#2a55d4', '#5b3cc4', '#14804a', '#b4541a', '#5b6375'];
+  const avatar = (s: string) => AVATARS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVATARS.length];
+  const initials = (s: string) =>
+    s.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+  // IAM role ARNs are long: their last path segment names them.
+  const short = (s: string) => s.replace(/arn:aws[^\s,]*\//g, '');
+  const logo = `${import.meta.env.BASE_URL}kamorion-logo.png`;
+
+  // The description without the part teamLabel already shows as the title.
+  function rest(tm: { name: string; description?: string }): string | undefined {
+    const d = tm.description;
+    const i = d?.indexOf(':') ?? -1;
+    return i >= 0 && d!.slice(0, i).trim() === teamLabel(tm) ? d!.slice(i + 1).trim() || undefined : d;
+  }
 </script>
 
 <header class="head">
@@ -70,18 +86,16 @@
       {@const members = d?.members ?? tm.members}
       {@const zones = [...(d?.owned ?? [])].filter((z) => z.rrsets > 0).sort((a, b) => b.rrsets - a.rrsets)}
       {@const max = Math.max(1, ...zones.map((z) => z.rrsets))}
+      {@const desc = rest(tm)}
       <section class="card team" class:mine>
-        <div class="top">
+        <div class="thead">
+          <span class="tlogo" aria-hidden="true">{#if tm.name === 'kamorion'}<img src={logo} alt="" />{:else}{initials(tm.name)}{/if}</span>
           <div class="ident">
-            <h2><a class="mono" href={teamHref(tm.name)} aria-label={t('Open team {name}', { name: tm.name })}>{tm.name}</a></h2>
-            <p class="sub">
-              {teamOrigin(tm)}{#if mine} · <strong class="yours">{me?.default_team === tm.name ? t('Your default team') : t('Your team')}</strong>{/if}
-            </p>
+            <h2><a href={teamHref(tm.name)} aria-label={t('Open team {name}', { name: tm.name })}>{teamLabel(tm)}</a></h2>
+            <p class="id mono">{t('team {name}', { name: tm.name })}{#if mine}{t(' · yours')}{/if}</p>
           </div>
-          <TeamKindBadge kind={tm.kind} />
-          <span class="chev" aria-hidden="true">›</span>
         </div>
-        {#if tm.description}<p class="desc">{tm.description}</p>{/if}
+        {#if desc}<p class="desc">{desc}</p>{/if}
         {#if tm.warning}<p class="warn"><Icon name="alert" size={13} />{tm.warning}</p>{/if}
 
         <p class="big"><b class="num">{num(tm.rrsets)}</b>{tm.rrsets === 1 ? t('record set') : t('record sets')}</p>
@@ -101,9 +115,10 @@
         <div>
           <p class="sec">{t('Members')}</p>
           {#if members && (members.groups?.length || members.subjects?.length)}
-            <p class="chips">
-              {#each members.groups ?? [] as g (g)}<span class="chip" title={t('Groups')}><i style:background={color(tm.name)}><Icon name="team" size={11} /></i><span class="mono">{g}</span></span>{/each}
-              {#each members.subjects ?? [] as m, i (i)}<span class="chip" title={t('Identities')}><i style:background={color(tm.name)}><Icon name="human" size={11} /></i>{memberLabel(m)}</span>{/each}
+            <p class="people">
+              {#each [...(members.groups ?? []), ...(members.subjects ?? []).map(memberLabel)] as m, i (i)}
+                <span class="person" title={m}><i style:background={avatar(m)}>{initials(short(m))}</i><span>{short(m)}</span></span>
+              {/each}
             </p>
           {:else if members}
             <p class="hint">{t('The team declares no member.')}</p>
@@ -124,7 +139,7 @@
             <ul class="bars">
               {#each zones as z (z.zone)}
                 <li>
-                  <a class="mono" href={zoneHref(z.zone, { owner: tm.name, status: 'all' })}>{z.zone}</a>
+                  <a href={zoneHref(z.zone, { owner: tm.name, status: 'all' })}>{z.zone}</a>
                   <span class="track"><i style:width="{(100 * z.rrsets) / max}%" style:background={color(tm.name)}></i></span>
                   <span class="num n">{num(z.rrsets)}</span>
                 </li>
@@ -162,10 +177,10 @@
 
 <style>
   .head {
-    margin-bottom: var(--s6);
+    margin-bottom: 26px;
   }
   .eyebrow {
-    margin: 0 0 var(--s1);
+    margin: 0 0 6px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -174,12 +189,15 @@
   }
   h1 {
     margin: 0;
-    font-size: var(--t-h1);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
     color: var(--seal-ink);
   }
   .lead {
-    margin: var(--s2) 0 0;
-    max-width: 80ch;
+    margin: 6px 0 0;
+    max-width: 760px;
+    font-size: 14.5px;
     color: var(--ink-3);
   }
   .bar {
@@ -187,29 +205,49 @@
   }
   .card {
     background: var(--sheet);
-    border: 1px solid var(--rule);
-    border-radius: var(--r-lg);
+    border-radius: 16px;
     box-shadow: var(--lift);
-    padding: var(--s5) var(--s6);
+    padding: 24px;
     display: flex;
     flex-direction: column;
-    gap: var(--s4);
+    gap: 18px;
     min-width: 0;
   }
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s5);
-    margin-bottom: var(--s5);
+    gap: 20px;
+    margin-bottom: 24px;
   }
-  @media (max-width: 960px) {
+  @media (max-width: 1000px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   .team.mine {
-    border-color: var(--accent, var(--seal-ink));
-    box-shadow: var(--lift), 0 0 0 1px var(--accent, var(--seal-ink));
+    box-shadow: var(--lift), 0 0 0 2px var(--accent, var(--seal-ink));
+  }
+  .thead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .tlogo {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: var(--well);
+    color: var(--seal-ink);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .tlogo img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
   }
   .top {
     display: flex;
@@ -222,7 +260,7 @@
   }
   h2 {
     margin: 0;
-    font-size: var(--t-lead);
+    font-size: 18px;
     color: var(--seal-ink);
   }
   h2 a {
@@ -232,20 +270,16 @@
   h2 a:hover {
     color: var(--accent, var(--seal-ink));
   }
-  .chev {
-    color: var(--ink-4);
-    font-size: 20px;
-    line-height: 1;
+  .id {
+    margin: 0;
+    font-size: 12px;
+    color: var(--ink-3);
   }
   .sub,
   .hint {
     margin: 2px 0 0;
     font-size: 12px;
     color: var(--ink-3);
-  }
-  .yours {
-    color: var(--accent, var(--seal-ink));
-    font-weight: 600;
   }
   .desc {
     margin: 0;
@@ -263,16 +297,18 @@
     margin: 0;
     color: var(--ink-3);
     font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
   }
   .big b {
-    font-size: 34px;
+    font-size: 36px;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--ink);
     margin-right: var(--s2);
   }
   .sec {
-    margin: 0 0 var(--s2);
+    margin: 0 0 8px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -280,56 +316,72 @@
     color: var(--ink-3);
   }
   .can {
+    list-style: none;
     margin: 0;
-    padding: var(--s3) var(--s4) var(--s3) var(--s6);
+    padding: 12px 14px;
     background: var(--well);
-    border-radius: var(--r-md);
+    border-radius: 12px;
     color: var(--ink-2);
     font-size: 13px;
     display: grid;
-    gap: 2px;
+    gap: 4px;
   }
-  .chips {
+  .chips,
+  .people {
     margin: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s2);
+    gap: 8px;
   }
   .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-    padding: 3px 10px 3px 3px;
+    padding: 3px 10px;
     border-radius: 999px;
     background: var(--well);
     font-size: 12.5px;
     color: var(--ink-2);
     overflow-wrap: anywhere;
   }
-  .chips .chip.mono {
-    padding: 3px 10px;
+  .person {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 4px 12px 4px 4px;
+    border-radius: 999px;
+    background: var(--well);
+    font-size: 13px;
+    color: var(--ink);
   }
-  .chip i {
-    display: inline-grid;
-    place-items: center;
+  .person span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .person i {
     flex: none;
-    width: 20px;
-    height: 20px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     color: #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    font-style: normal;
   }
   .bars {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 7px;
   }
   .bars li {
     display: grid;
-    grid-template-columns: minmax(0, 150px) 1fr 40px;
-    gap: var(--s3);
+    grid-template-columns: 130px 1fr 34px;
+    gap: 10px;
     align-items: center;
     font-size: 12.5px;
   }
@@ -345,14 +397,14 @@
   }
   .track {
     height: 6px;
-    border-radius: 999px;
-    background: var(--well);
+    border-radius: 99px;
+    background: var(--rule-soft);
     overflow: hidden;
   }
   .track i {
     display: block;
     height: 100%;
-    border-radius: 999px;
+    border-radius: 99px;
   }
   .n {
     text-align: right;
@@ -360,6 +412,9 @@
   }
   .line {
     height: 40px;
+  }
+  .transfers h2 {
+    font-size: 16px;
   }
   .links {
     display: inline-flex;
@@ -374,7 +429,7 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--rule-soft);
   }
   .more {
     margin: 0;

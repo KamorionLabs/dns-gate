@@ -1,11 +1,20 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import type { ZoneSummary } from '../lib/types';
-  import { router, href, zoneHref, journalHref, teamsHref, policyHref, connectHref } from '../lib/router.svelte';
+  import { router, href, zoneHref, journalHref, teamsHref, policyHref } from '../lib/router.svelte';
   import { inbox } from '../lib/inbox.svelte';
   import { lastZone } from '../lib/look.svelte';
   import Icon from './Icon.svelte';
   import { t, num } from '../lib/i18n';
+
+  const REPO = 'https://github.com/KamorionLabs/dns-gate';
+  let version = $state('');
+  $effect(() => {
+    api
+      .gateInfo()
+      .then((g) => (version = g.version))
+      .catch(() => (version = ''));
+  });
 
   let zones = $state<ZoneSummary[]>([]);
   $effect(() => {
@@ -46,7 +55,6 @@
       {#if inbox.count}<span class="badge" title={t(inbox.count === 1 ? '{n} transfer waiting for your decision' : '{n} transfers waiting for your decision', { n: inbox.count })}>{inbox.count}</span>{/if}
     </a>
     <a href={policyHref()} aria-current={section === 'policy' ? 'page' : undefined}><Icon name="shield" size={15} />{t('Members and rights')}</a>
-    <a href={connectHref()} aria-current={section === 'connect' ? 'page' : undefined}><Icon name="key" size={15} />{t('Connect')}</a>
   </nav>
 
   {#if zones.length}
@@ -55,59 +63,71 @@
       {#each zones as z (z.zone)}
         <a href={zoneHref(z.zone)} aria-current={current === z.zone ? 'page' : undefined}>
           <span class="name">{z.zone}</span>
-          {#if z.tainted}<span class="warn" title={t(z.tainted === 1 ? '1 drifted' : '{n} drifted', { n: z.tainted })}></span>{/if}
           <span class="n">{num(z.rrsets)}</span>
         </a>
       {/each}
     </nav>
   {/if}
+
+  <p class="foot">
+    <a href={REPO} target="_blank" rel="noopener">DNS Gate</a>{#if version}<span class="mono ver">{version}</span>{/if}<br />
+    {t('Made by')} <a href="https://kamorion.com" target="_blank" rel="noopener">Kamorion</a>
+  </p>
 </aside>
 
 <style>
+  /* Measures of the Kamorion mockup (sidebar). */
   .side {
     width: 232px;
     flex: none;
-    padding: var(--s6) var(--s3);
-    border-right: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    padding: 18px 0 0;
     background: var(--sheet);
+    box-shadow: 1px 0 0 var(--rule);
     position: sticky;
-    top: 52px;
+    top: 60px;
     align-self: flex-start;
-    max-height: calc(100vh - 52px);
+    height: calc(100vh - 60px);
     overflow-y: auto;
   }
   .label {
-    margin: 0 var(--s3) var(--s2);
-    font-size: 10.5px;
+    margin: 0;
+    padding: 14px 20px 6px;
+    font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink-4);
+    color: var(--ink-3);
+  }
+  .label:first-child {
+    padding-top: 12px;
   }
   nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    margin-bottom: var(--s6);
   }
   nav a {
     display: flex;
     align-items: center;
-    gap: var(--s2);
-    padding: 7px var(--s3);
-    border-radius: var(--r-sm);
+    gap: 8px;
+    margin: 1px 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
     color: var(--ink-2);
     text-decoration: none;
-    font-weight: 500;
+    font-size: 13.5px;
   }
   nav a:hover {
     background: var(--well);
-    color: var(--ink);
   }
   nav a[aria-current='page'] {
     background: var(--seal-ink-wash);
     color: var(--seal-ink);
     font-weight: 600;
+  }
+  nav a :global(.icon) {
+    opacity: 0.8;
   }
   .badge {
     margin-left: auto;
@@ -117,10 +137,8 @@
     background: var(--wax);
     color: #fff;
     font-size: 11px;
+    font-weight: 600;
     text-align: center;
-  }
-  .zones a {
-    font-weight: 400;
   }
   .name {
     flex: 1;
@@ -129,16 +147,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .warn {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--wax);
-  }
   .n {
-    font-size: var(--t-caption);
-    color: var(--ink-4);
+    font-size: 12px;
+    color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+  }
+  .foot {
+    margin: auto 0 0;
+    padding: 12px 16px;
+    border-top: 1px solid var(--rule-soft);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-3);
+  }
+  .ver {
+    margin-left: 6px;
+  }
+  .foot a {
+    color: var(--accent, var(--seal-ink));
+    text-decoration: none;
   }
   @media (max-width: 900px) {
     .side {

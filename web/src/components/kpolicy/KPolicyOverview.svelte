@@ -67,17 +67,17 @@
 
 <header class="head">
   <div>
-    <p class="eyebrow">{t('Policy')}</p>
+    <p class="eyebrow">{t('Gate policy')}</p>
     <h1>{t('Members and rights')}</h1>
-    <p class="lead">{t('Rights come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.')}</p>
+    <p class="lead">{t('Roles come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.')}</p>
   </div>
   {#if p}
     <nav class="links" aria-label={t('Policy')}>
-      <a class="btn" href={policyHref('proposals')}><Icon name="history" size={14} />{t('Revisions')}{#if policyState.pending}<span class="count num">{policyState.pending}</span>{/if}</a>
-      <a class="btn" href={policyHref('simulate')}><Icon name="flask" size={14} />{t('Simulator')}</a>
+      <a class="btn sm ghost" href={policyHref('proposals')}><Icon name="history" size={14} />{t('Revisions')}{#if policyState.pending}<span class="count num">{policyState.pending}</span>{/if}</a>
+      <a class="btn sm ghost" href={policyHref('simulate')}><Icon name="flask" size={14} />{t('Simulator')}</a>
       {#if p.active}
-        <a class="btn" href={proposalHref(p.active.id)}><Icon name="doc" size={14} /><span class="mono">{p.active.id}</span></a>
-        <a class="btn" href={exportURL(p.active.id)} download="{p.active.id}.yaml"><Icon name="download" size={14} />{t('Export YAML')}</a>
+        <a class="btn sm ghost" href={proposalHref(p.active.id)}><Icon name="doc" size={14} /><span class="mono">{p.active.id}</span></a>
+        <a class="btn sm ghost" href={exportURL(p.active.id)} download="{p.active.id}.yaml"><Icon name="download" size={14} />{t('Export YAML')}</a>
       {/if}
     </nav>
   {/if}
@@ -102,6 +102,7 @@
     <div class="card-h">
       <div>
         <h2>{t('What each role can do')}</h2>
+        <p class="sub">{t('Set by the DNS Gate policy, versioned and reviewed.')}</p>
         {#if cur !== COMPARE && rolesOf(p)[cur]?.description}<p class="sub">{rolesOf(p)[cur]?.description}</p>{/if}
       </div>
       {#if rights.names.length}
@@ -138,11 +139,11 @@
         <div class="rcols">
           <div>
             <p class="tsec">{t('Can')}</p>
-            {#each rights.can[cur] ?? [] as s (s)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{s}</p>{:else}<p class="rl dim">{t('Nothing')}</p>{/each}
+            {#each rights.can[cur] ?? [] as s (s)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing')}</p>{/each}
           </div>
           <div>
             <p class="tsec">{t('Cannot')}</p>
-            {#each allCannot ? cannotNow : cannotNow.slice(0, CANNOT_SHOWN) as s (s)}<p class="rl dim"><span class="rk n"><Icon name="x" size={12} /></span>{s}</p>{:else}<p class="rl dim">{t('Nothing another role can do')}</p>{/each}
+            {#each allCannot ? cannotNow : cannotNow.slice(0, CANNOT_SHOWN) as s (s)}<p class="rl muted"><span class="rk n"><Icon name="x" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing another role can do')}</p>{/each}
             {#if cannotNow.length > CANNOT_SHOWN}<button class="linkish" type="button" onclick={() => (allCannot = !allCannot)}>{allCannot ? t('Show less') : t('Show {n} more', { n: cannotNow.length - CANNOT_SHOWN })}</button>{/if}
           </div>
         </div>
@@ -154,7 +155,7 @@
     <div class="card-h">
       <div>
         <h2>{t('Members')}</h2>
-        <p class="sub">{lockHint(p) ?? t('The menu of a row opens the policy draft: the change becomes a revision, reviewed before it applies.')}</p>
+        <p class="sub">{lockHint(p) ?? t('Menu ⋯ to change a role, open zones or remove a member: the change becomes a revision, reviewed before it applies.')}</p>
       </div>
     </div>
     {#if members.length}
@@ -168,8 +169,8 @@
                   <b>{a.title}</b>
                   <small>{a.subtitle}</small>
                 </td>
-                <td><div class="chips">{#each a.roles as r (r)}<span class="chip mono">{r}</span>{/each}</div></td>
-                <td>{a.teams.join(', ')}</td>
+                <td><div class="chips">{#each [...new Set(a.roles)] as r (r)}<span class="role mono" class:admin={/admin/i.test(r)}>{r}</span>{/each}</div></td>
+                <td><div class="chips">{#each [...new Set(a.teams.filter(Boolean))] as tm (tm)}<span class="zchip mono">{tm}</span>{/each}</div></td>
                 <td class="act"><KebabMenu items={items(p, a)} label={t('Actions on {member}', { member: a.title })} /></td>
               </tr>
               {#if removing === a.id}
@@ -215,13 +216,16 @@
     color: var(--accent, var(--seal-ink));
   }
   h1 {
-    font-size: var(--t-h1);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
     color: var(--seal-ink);
   }
   .lead {
-    margin-top: var(--s2);
+    margin-top: 6px;
+    font-size: 14.5px;
     color: var(--ink-3);
-    max-width: 70ch;
+    max-width: 760px;
   }
   .links {
     display: flex;
@@ -230,6 +234,18 @@
   }
   .links a {
     text-decoration: none;
+  }
+  .links .btn.sm.ghost {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border-color: transparent;
+    background: var(--well);
+    font-size: 12.5px;
+  }
+  .links .btn.sm.ghost:hover {
+    background: var(--seal-ink-wash);
+    color: var(--accent, var(--seal-ink));
   }
   .count {
     min-width: 18px;
@@ -245,10 +261,9 @@
   }
   .card {
     background: var(--sheet);
-    border: 1px solid var(--rule);
-    border-radius: var(--r-lg);
+    border-radius: 16px;
     box-shadow: var(--lift);
-    margin-bottom: var(--s6);
+    margin-bottom: 24px;
   }
   .card-h {
     display: flex;
@@ -256,13 +271,14 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: var(--s4);
-    padding: var(--s5) var(--s6) var(--s4);
+    padding: 22px 24px 16px;
   }
   .card-b {
-    padding: 0 var(--s6) var(--s5);
+    padding: 0 24px 22px;
   }
   h2 {
-    font-size: var(--t-lead);
+    font-size: 16px;
+    font-weight: 650;
   }
   .sub {
     margin-top: var(--s1);
@@ -270,13 +286,19 @@
     font-size: 13px;
     max-width: 70ch;
   }
+  .card-h .field {
+    height: 40px;
+    border-radius: 10px;
+    border-color: transparent;
+    background: var(--well);
+  }
   .field select {
     min-width: 180px;
   }
   .rcols {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s6);
+    gap: 24px;
   }
   .tsec {
     margin-bottom: var(--s2);
@@ -289,9 +311,13 @@
   .rl {
     display: flex;
     align-items: flex-start;
-    gap: var(--s3);
+    gap: 10px;
     padding: 7px 0;
+    font-size: 13.5px;
     border-bottom: 1px solid var(--rule-soft);
+  }
+  .rl.muted {
+    color: var(--ink-3);
   }
   .rk {
     flex: none;
@@ -302,12 +328,12 @@
     border-radius: 50%;
   }
   .rk.y {
-    background: var(--seal-ink-wash);
-    color: var(--accent, var(--seal-ink));
+    background: var(--stamp-wash);
+    color: var(--stamp);
   }
   .rk.n {
     background: var(--well);
-    color: var(--ink-4);
+    color: var(--ink-3);
   }
   .dim {
     color: var(--ink-3);
@@ -326,14 +352,16 @@
   }
   th {
     text-align: left;
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
     color: var(--ink-3);
-    padding: var(--s3) var(--s4);
-    border-bottom: 1px solid var(--rule);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--rule-soft);
   }
   td {
-    padding: var(--s3) var(--s4);
+    padding: 14px 16px;
     vertical-align: middle;
     border-bottom: 1px solid var(--rule-soft);
   }
@@ -342,7 +370,7 @@
   }
   th:first-child,
   td:first-child {
-    padding-left: var(--s6);
+    padding-left: 24px;
   }
   .matrix th:not(:first-child),
   .matrix td.mk {
@@ -366,12 +394,29 @@
     flex-wrap: wrap;
     gap: 4px;
   }
-  .chip {
+  .role,
+  .zchip {
     font-size: 12px;
-    padding: 1px 8px;
+    padding: 3px 10px;
     border-radius: 999px;
+    white-space: nowrap;
+  }
+  .role {
+    font-weight: 600;
+    background: var(--pencil-wash);
+    color: var(--ink-2);
+  }
+  .role.admin {
+    background: #ece8fb;
+    color: #5b3cc4;
+  }
+  :global([data-theme='dark']) .role.admin {
+    background: #2a2350;
+    color: #b7a6ff;
+  }
+  .zchip {
     background: var(--seal-ink-wash);
-    color: var(--seal-ink);
+    color: var(--accent, var(--seal-ink));
   }
   .act {
     width: 56px;
@@ -418,7 +463,7 @@
   .bar {
     height: 120px;
   }
-  @media (max-width: 860px) {
+  @media (max-width: 1000px) {
     .rcols {
       grid-template-columns: 1fr;
     }

@@ -1,28 +1,43 @@
 <script lang="ts">
-  import type { AuditEntry } from '../../lib/types';
-  import { actionLabel, decisionLabel, opLabel, reasonLabel } from '../../lib/labels';
+  import type { AuditEntry, ChangeOp } from '../../lib/types';
+  import { actionLabel, reasonLabel } from '../../lib/labels';
+  import { ttl as fmtTTL } from '../../lib/format';
+  import { identityLabel } from '../../lib/identity';
   import { isDrift, mergeTypeChanges } from '../../lib/journal';
   import { router, zoneHref } from '../../lib/router.svelte';
   import { typeLabel } from '../../lib/forwards';
   import { api } from '../../lib/api';
   import { saveStaged, takeStaged } from '../../lib/stagedDraft';
   import { inverse, mergeStaged, revertable } from './revert';
-  import ActorChip from '../ActorChip.svelte';
-  import ChangeDiff from '../ChangeDiff.svelte';
-  import CopyText from '../CopyText.svelte';
-  import Host from '../Host.svelte';
+  import { diffLine, fullName } from './diffline';
   import Icon from '../Icon.svelte';
-  import RelTime from '../RelTime.svelte';
   import { t } from '../../lib/i18n';
 
   // One journal entry in the Kamorion look: what, who and when, the change, and its outcome.
   let { entry }: { entry: AuditEntry } = $props();
+  // The kind chip: what happened to the record, as the mockup names it.
+  const kindLabel: Record<ChangeOp, string> = {
+    create: 'Addition',
+    update: 'Modification',
+    delete: 'Deletion',
+    adopt: 'Adoption',
+    transfer: 'Transfer',
+    taint: 'Change outside the gate',
+    expire: 'Expiry',
+  };
+  const MAX = 3;
   const applied = $derived(entry.decision === 'allow');
   // A detected drift is recorded as allowed, but the gate wrote nothing.
   const drift = $derived(isDrift(entry));
   const changes = $derived(mergeTypeChanges(entry.changes ?? []));
   const single = $derived(changes.length === 1 ? changes[0] : undefined);
-  const kind = $derived(applied && single ? opLabel[single.op] : actionLabel(entry.action));
+  const ops = $derived([...new Set(changes.map((c) => c.op))]);
+  const kind = $derived(ops.length === 1 ? t(kindLabel[ops[0]!]) : '');
+  const who = $derived(identityLabel(entry.actor));
+  const zone = $derived(entry.zone ?? '');
+  const at = $derived(new Date(entry.time).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  const status = $derived(drift ? 'drift' : entry.decision);
+  const statusText = $derived(drift ? t('Detected') : applied ? t('Applied') : entry.decision === 'deny' ? t('Refused') : t('Failure'));
 
   let busy = $state(false);
   let revertError = $state<string | null>(null);
@@ -55,22 +70,21 @@
   }
 </script>
 
-<article class="row {entry.decision}">
+<article class="row {status}">
   <div class="main">
     <div class="what">
       {#if single}
-        <span class="tchip mono">{typeLabel(single.type)}</span>
-        <Host host={single.host} zone={entry.zone ?? ''} />
+        <span class="tchip {single.type.toUpperCase()}">{typeLabel(single.type)}</span>
+        <a class="name" href={zone ? zoneHref(zone) : undefined}>{fullName(single.host, zone)}</a>
       {:else}
-        <strong>{actionLabel(entry.action)}</strong>
+        <span>{actionLabel(entry.action)}</span>
+        {#if zone}<a class="name zone" href={zoneHref(zone)}>{zone}</a>{/if}
       {/if}
-      {#if single}<span class="kind">{kind}</span>{/if}
+      {#if kind}<span class="kind">{kind}</span>{/if}
     </div>
     <div class="meta">
-      <ActorChip actor={entry.actor} quiet />
-      {#if entry.zone}<span aria-hidden="true">·</span><a class="zone mono" href={zoneHref(entry.zone)}>{entry.zone}</a>{/if}
-      <span aria-hidden="true">·</span><RelTime iso={entry.time} />
-      {#if entry.teams?.length}<span aria-hidden="true">·</span><span>{t('as {teams}', { teams: entry.teams.join(', ') })}</span>{/if}
+      <span title={who.full}>{who.label}</span>
+      <span aria-hidden="true">·</span><time datetime={entry.time}>{at}</time>
     </div>
   </div>
 
@@ -80,42 +94,42 @@
         <Icon name="undo" size={14} />{busy ? t('Loading…') : t('Revert the change')}
       </button>
     {/if}
-    {#if drift}
-      <span class="pill drift">{t('Detected')}</span>
-    {:else}
-      <span class="pill {entry.decision}">{#if applied}<i class="dot" aria-hidden="true"></i>{/if}{decisionLabel[entry.decision]}</span>
-    {/if}
+    <span class="pill {status}" title={t('Request {id}', { id: entry.request_id })}>{#if applied && !drift}<i class="dot" aria-hidden="true"></i>{/if}{statusText}</span>
   </div>
 
   {#if changes.length}
-    <div class="changes">
-      {#each changes as c, i (i)}
-        <ChangeDiff change={c} zone={entry.zone} {applied} />
+    <div class="diff">
+      {#each changes.slice(0, MAX) as c, i (i)}
+        {@const parts = diffLine(c, MAX)}
+        {#if parts.length}
+          <div>
+            {#if !single}<span class="on">{typeLabel(c.type)} {fullName(c.host, zone)}</span>{/if}
+            {#each parts as p, j (j)}
+              {#if p.k === 'ttl'}<span>{t('TTL: {from} → {to}', { from: fmtTTL(Number(p.from)), to: fmtTTL(Number(p.to)) })}</span>
+              {:else if p.k === 'type'}<span>{t('type: {from} → {to}', { from: p.from, to: p.to })}</span>
+              {:else if p.k === 'add'}<span class="add">+ {p.v}</span>
+              {:else if p.k === 'del'}<span class="del">− {p.v}</span>
+              {:else if p.k === 'more'}<span class="on">{t('+ {n} more', { n: p.n })}</span>{/if}
+            {/each}
+          </div>
+        {/if}
       {/each}
+      {#if changes.length > MAX}<div class="on">{t('+ {n} more changes', { n: changes.length - MAX })}</div>{/if}
     </div>
   {/if}
 
   {#if entry.reason}
-    <p class="reason"><span class="code mono">{entry.reason}</span> {reasonLabel(entry.reason)}</p>
+    <p class="reason box"><span class="mono">{entry.reason}</span> {reasonLabel(entry.reason)}</p>
   {/if}
-  {#if revertError}<p class="reason error" role="alert">{revertError}</p>{/if}
-
-  <details class="ids">
-    <summary>{t('Details')}</summary>
-    <dl>
-      <dt>{t('Identity')}</dt><dd><CopyText text={entry.actor.subject} label={t('subject')} /></dd>
-      <dt>{t('Request')}</dt><dd><CopyText text={entry.request_id} label={t('request id')} /></dd>
-      {#if entry.snapshot_id}<dt>{t('Snapshot before')}</dt><dd><CopyText text={entry.snapshot_id} label={t('provider snapshot id')} /></dd>{/if}
-      {#if entry.action !== actionLabel(entry.action)}<dt>{t('Action')}</dt><dd class="mono">{entry.action}</dd>{/if}
-    </dl>
-  </details>
+  {#if revertError}<p class="reason box" role="alert">{revertError}</p>{/if}
 </article>
 
 <style>
   .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--s2) var(--s4);
+    align-items: center;
+    gap: 4px var(--s4);
     padding: var(--s4) var(--s6);
     border-top: 1px solid var(--rule-soft);
   }
@@ -130,15 +144,59 @@
     font-weight: 600;
     min-width: 0;
   }
+  .name {
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  a.name:hover {
+    color: var(--accent);
+  }
   .tchip {
+    display: inline-block;
     min-width: 52px;
-    padding: 2px 8px;
-    border-radius: var(--r-sm);
-    background: var(--seal-ink-wash);
-    color: var(--seal-ink);
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--well);
+    color: var(--ink-2);
+    font-family: var(--font-record);
     font-size: 11.5px;
     font-weight: 600;
     text-align: center;
+  }
+  .tchip.A,
+  .tchip.AAAA {
+    background: #e6eef8;
+    color: #03325e;
+  }
+  .tchip.CNAME {
+    background: #e2f3f5;
+    color: #03707c;
+  }
+  .tchip.MX {
+    background: #efeafb;
+    color: #5b3cc4;
+  }
+  .tchip.TXT {
+    background: #f1f2f4;
+    color: #4a5263;
+  }
+  :global(:root[data-theme='dark']) .tchip.A,
+  :global(:root[data-theme='dark']) .tchip.AAAA {
+    background: #16283d;
+    color: #8fb8e6;
+  }
+  :global(:root[data-theme='dark']) .tchip.CNAME {
+    background: #0e2a30;
+    color: #6fd3de;
+  }
+  :global(:root[data-theme='dark']) .tchip.MX {
+    background: #241d3d;
+    color: #b7a6ff;
+  }
+  :global(:root[data-theme='dark']) .tchip.TXT {
+    background: #1c2632;
+    color: #aab3c2;
   }
   .kind {
     padding: 2px 9px;
@@ -152,17 +210,10 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--s1) var(--s2);
-    margin-top: var(--s1);
+    gap: var(--s1) 6px;
+    margin-top: 4px;
     color: var(--ink-3);
     font-size: 12.5px;
-  }
-  .zone {
-    color: inherit;
-    text-decoration: none;
-  }
-  .zone:hover {
-    color: var(--seal-ink);
   }
   .side {
     display: flex;
@@ -170,17 +221,20 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--s2);
-    align-self: start;
   }
   .btn.undo {
-    height: 30px;
+    height: 38px;
     gap: 6px;
+    border: 1px solid var(--rule-strong);
     border-radius: 999px;
     padding: 0 14px 0 12px;
+    background: var(--sheet);
+    color: var(--ink-2);
   }
   .btn.undo:hover:not(:disabled) {
     border-color: var(--accent);
     color: var(--accent);
+    background: var(--seal-ink-wash);
   }
   .pill {
     display: inline-flex;
@@ -200,10 +254,7 @@
     background: var(--brass-wash);
     color: var(--brass);
   }
-  .pill.drift {
-    background: var(--wax-wash);
-    color: var(--wax);
-  }
+  .pill.drift,
   .pill.error {
     background: var(--wax-wash);
     color: var(--wax);
@@ -214,54 +265,44 @@
     border-radius: 50%;
     background: currentColor;
   }
-  .changes,
-  .reason,
-  .ids {
+  .diff,
+  .reason {
     grid-column: 1 / -1;
   }
-  .changes {
+  .diff {
     display: grid;
-    gap: var(--s3);
-  }
-  .reason {
+    gap: 2px;
+    font-family: var(--font-record);
+    font-size: 12px;
     color: var(--ink-2);
   }
-  .error .reason,
-  .reason.error {
-    padding: var(--s2) var(--s3);
+  .diff div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s3);
+    min-width: 0;
+  }
+  .diff span {
+    overflow-wrap: anywhere;
+  }
+  .on {
+    color: var(--ink-3);
+  }
+  .add {
+    color: var(--stamp);
+  }
+  .del {
+    color: var(--wax);
+    text-decoration: line-through;
+    opacity: 0.8;
+  }
+  .box {
+    margin-top: 6px;
+    padding: 10px 14px;
     border-radius: var(--r-sm);
     background: var(--wax-wash);
     color: var(--wax);
-  }
-  .code {
-    font-size: 12px;
-    padding: 0 6px;
-    border-radius: var(--r-sm);
-    background: var(--rule-soft);
-    margin-right: 4px;
-  }
-  .ids {
-    font-size: 12px;
-    color: var(--ink-4);
-  }
-  .ids summary {
-    width: max-content;
-    cursor: pointer;
-  }
-  .ids summary:hover {
-    color: var(--ink-2);
-  }
-  .ids dl {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 2px var(--s3);
-    margin: var(--s1) 0 0;
-    align-items: center;
-  }
-  .ids dd {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
+    font-size: 13px;
   }
   @media (max-width: 640px) {
     .row {
