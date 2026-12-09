@@ -1,11 +1,12 @@
 <script lang="ts">
   import { providerLabel } from '../lib/labels';
+  import { t } from '../lib/i18n';
 
   // The DNS provider hosting a zone (EuroDNS, Route53).
   let { provider }: { provider?: string } = $props();
 </script>
 
-{#if provider}<span class="provider {provider.toLowerCase()}" title="Hosted at {providerLabel(provider)}">{providerLabel(provider)}</span>{/if}
+{#if provider}<span class="provider {provider.toLowerCase()}" title={t('Hosted at {provider}', { provider: providerLabel(provider) })}>{providerLabel(provider)}</span>{/if}
 
 <style>
   .provider {

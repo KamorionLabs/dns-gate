@@ -1,21 +1,22 @@
 <script lang="ts">
   import type { Rule } from '../../lib/types';
+  import { t } from '../../lib/i18n';
   let { rule }: { rule: Rule } = $props();
 </script>
 
 <div class="rule">
-  {#if rule.zones?.length || !rule.folders?.length}<span class="part"><span class="lbl">zones</span>{#each rule.zones ?? [] as z (z)}<span class="v mono">{z}</span>{/each}</span>{/if}
-  {#if rule.folders?.length}<span class="part"><span class="lbl">folders</span>{#each rule.folders as f (f)}<span class="v mono">{f}</span>{/each}</span>{/if}
-  <span class="part"><span class="lbl">may</span>{#each rule.actions as a (a)}<span class="v act mono" class:write={a.endsWith('write')} class:meta={a.startsWith('policy.')}>{a}</span>{/each}</span>
+  {#if rule.zones?.length || !rule.folders?.length}<span class="part"><span class="lbl">{t('zones')}</span>{#each rule.zones ?? [] as z (z)}<span class="v mono">{z}</span>{/each}</span>{/if}
+  {#if rule.folders?.length}<span class="part"><span class="lbl">{t('folders')}</span>{#each rule.folders as f (f)}<span class="v mono">{f}</span>{/each}</span>{/if}
+  <span class="part"><span class="lbl">{t('may')}</span>{#each rule.actions as a (a)}<span class="v act mono" class:write={a.endsWith('write')} class:meta={a.startsWith('policy.')}>{a}</span>{/each}</span>
   {#if rule.records?.hosts?.length || rule.records?.types?.length}
     <span class="part">
-      <span class="lbl">on</span>
-      {#each rule.records?.hosts ?? ['any host'] as h (h)}<span class="v mono">{h}</span>{/each}
+      <span class="lbl">{t('on')}</span>
+      {#each rule.records?.hosts ?? [t('any host')] as h (h)}<span class="v mono">{h}</span>{/each}
       <span class="sep">·</span>
-      {#each rule.records?.types ?? ['any type'] as t (t)}<span class="v mono t">{t}</span>{/each}
+      {#each rule.records?.types ?? [t('any type')] as ty (ty)}<span class="v mono t">{ty}</span>{/each}
     </span>
   {:else}
-    <span class="part"><span class="lbl">on</span><span class="any">every record</span></span>
+    <span class="part"><span class="lbl">{t('on')}</span><span class="any">{t('every record')}</span></span>
   {/if}
 </div>
 

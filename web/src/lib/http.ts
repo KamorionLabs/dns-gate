@@ -1,6 +1,7 @@
 // JSON client of /api/v1, independent of the browser globals so it can be
 // tested with a mock fetch.
 import type { ForwardList, IssuedToken, OAuthGrant, OAuthGrantList, PlanResult, RRsetChange, TeamDetail, TeamList, Transfer, TransferPage, TransferProposal, TransferQuery, ValidationError } from './types';
+import { t } from './i18n';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -48,7 +49,7 @@ export function createRequest(deps: HttpDeps): Request {
     });
     if (res.status === 401) {
       deps.onUnauthenticated();
-      throw new ApiError(401, 'unauthenticated', 'Redirecting to sign-in');
+      throw new ApiError(401, 'unauthenticated', t('Redirecting to sign-in'));
     }
     if (!res.ok) {
       let reason = 'error';
@@ -176,7 +177,7 @@ const scopeLabels: Record<string, string> = {
 };
 
 /** Readable label of a scope. */
-export const scopeLabel = (s: string) => scopeLabels[s] ?? s;
+export const scopeLabel = (s: string) => (scopeLabels[s] ? t(scopeLabels[s]) : s);
 
 /** Active grants first, then the most recently used. */
 export function sortGrants(gs: OAuthGrant[]): OAuthGrant[] {

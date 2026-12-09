@@ -4,6 +4,7 @@
   import type { OAuthGrant } from '../lib/types';
   import RelTime from './RelTime.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let grants = $state<OAuthGrant[] | null>(null);
   let manage = $state(false);
@@ -30,11 +31,14 @@
   $effect(() => load());
 
   async function revoke(g: OAuthGrant) {
-    if (!confirm(`Revoke the access of ${g.client_name}${filtered ? ' for ' + (g.subject_name || g.subject) : ''}? It stops working within a minute.`)) return;
+    const ask = filtered
+      ? t('Revoke the access of {app} for {user}? It stops working within a minute.', { app: g.client_name, user: g.subject_name || g.subject })
+      : t('Revoke the access of {app}? It stops working within a minute.', { app: g.client_name });
+    if (!confirm(ask)) return;
     busy = g.id;
     try {
       await api.revokeGrant(g.id);
-      notice = `${g.client_name} no longer has access.`;
+      notice = t('{app} no longer has access.', { app: g.client_name });
       load(filtered);
     } catch (e) {
       error = e instanceof ApiError ? e.message : String(e);
@@ -45,11 +49,11 @@
 
   async function revokeAll() {
     const value = filterValue.trim();
-    if (!value || !confirm(`Revoke every grant of the ${filterKind} ${value}?`)) return;
+    if (!value || !confirm(filterKind === 'client' ? t('Revoke every grant of the client {value}?', { value }) : t('Revoke every grant of the subject {value}?', { value }))) return;
     busy = 'all';
     try {
       const r = await api.revokeGrants({ [filterKind]: value });
-      notice = `${r.revoked} grant${r.revoked === 1 ? '' : 's'} revoked.`;
+      notice = t(r.revoked === 1 ? '{n} grant revoked.' : '{n} grants revoked.', { n: r.revoked });
       load(true);
     } catch (e) {
       error = e instanceof ApiError ? e.message : String(e);
@@ -59,20 +63,20 @@
   }
 </script>
 
-<p class="lead">Applications you allowed to act for you on this gate, with your permissions limited to what you accepted. Revoke one to cut its access.</p>
+<p class="lead">{t('Applications you allowed to act for you on this gate, with your permissions limited to what you accepted. Revoke one to cut its access.')}</p>
 
 {#if manage}
   <form class="admin" onsubmit={(e) => { e.preventDefault(); load(true); }}>
-    <label for="grant-filter">Administration</label>
-    <select bind:value={filterKind} aria-label="Filter by">
-      <option value="client">Client id</option>
-      <option value="subject">User (issuer:id)</option>
+    <label for="grant-filter">{t('Administration')}</label>
+    <select bind:value={filterKind} aria-label={t('Filter by')}>
+      <option value="client">{t('Client id')}</option>
+      <option value="subject">{t('User (issuer:id)')}</option>
     </select>
     <input id="grant-filter" class="mono" bind:value={filterValue} placeholder={filterKind === 'client' ? 'skopea-acme' : 'identity-center:alice@example.com'} />
-    <button type="submit" class="btn">Show</button>
+    <button type="submit" class="btn">{t('Show')}</button>
     {#if filtered}
-      <button type="button" class="btn danger" disabled={busy !== null} onclick={revokeAll}><Icon name="trash" size={14} />Revoke all</button>
-      <button type="button" class="btn" onclick={() => { filterValue = ''; load(); }}>Mine</button>
+      <button type="button" class="btn danger" disabled={busy !== null} onclick={revokeAll}><Icon name="trash" size={14} />{t('Revoke all')}</button>
+      <button type="button" class="btn" onclick={() => { filterValue = ''; load(); }}>{t('Mine')}</button>
     {/if}
   </form>
 {/if}
@@ -80,11 +84,11 @@
 {#if notice}<p class="notice" role="status">{notice}</p>{/if}
 
 {#if error}
-  <div class="empty"><strong>Connected applications could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('Connected applications could not be loaded')}</strong>{error}</div>
 {:else if !grants}
   <div class="skeleton block"></div>
 {:else if grants.length === 0}
-  <div class="empty"><strong>No connected application</strong>{filtered ? 'No grant matches.' : 'You have not allowed any application yet.'}</div>
+  <div class="empty"><strong>{t('No connected application')}</strong>{filtered ? t('No grant matches.') : t('You have not allowed any application yet.')}</div>
 {:else}
   <ul class="grants">
     {#each grants as g (g.id)}
@@ -99,15 +103,15 @@
         </ul>
         <div class="when">
           {#if g.status === 'active'}
-            Used <RelTime iso={g.last_used_at} />, expires <RelTime iso={g.expires_at} />
+            {t('Used')} <RelTime iso={g.last_used_at} />{t(', expires')} <RelTime iso={g.expires_at} />
           {:else if g.status === 'revoked'}
-            Revoked <RelTime iso={g.revoked_at} />
+            {t('Revoked')} <RelTime iso={g.revoked_at} />
           {:else}
-            Expired <RelTime iso={g.expires_at} />
+            {t('Expired')} <RelTime iso={g.expires_at} />
           {/if}
         </div>
         {#if g.status === 'active'}
-          <button type="button" class="btn danger" disabled={busy !== null} onclick={() => revoke(g)}><Icon name="x" size={14} />Revoke</button>
+          <button type="button" class="btn danger" disabled={busy !== null} onclick={() => revoke(g)}><Icon name="x" size={14} />{t('Revoke')}</button>
         {/if}
       </li>
     {/each}

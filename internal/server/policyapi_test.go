@@ -116,6 +116,9 @@ func TestPolicyWorkflow(t *testing.T) {
 	if len(me.Groups) != 1 || me.Groups[0] != "operators" {
 		t.Fatalf("me groups: %+v", me)
 	}
+	if me.UI.Locale != "en" || me.UI.Theme != "ledger" {
+		t.Fatalf("me ui: %+v", me.UI)
+	}
 
 	rr = e.do(t, "GET", "/api/v1/policy", alice, "", nil)
 	var eff uiapi.EffectivePolicy

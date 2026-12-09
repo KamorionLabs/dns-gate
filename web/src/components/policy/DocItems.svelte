@@ -7,6 +7,7 @@
   import { teamFromText, teamLabel } from '../../lib/team';
   import { humanDuration } from '../../lib/duration';
   import { bindingAllows, type Layer } from '../../lib/access';
+  import { t } from '../../lib/i18n';
 
   type Layered<T> = { layer: Layer; rev?: string; name?: string; owner?: DelegatedOwner; item: T };
   let {
@@ -37,22 +38,22 @@
         {#if g.description}<p class="desc">{g.description}</p>{/if}
         <ul class="members">{#each g.members as m, i (i)}<li><Matcher {m} /></li>{/each}</ul>
       </li>
-    {:else}<li class="none">No groups.</li>{/each}
+    {:else}<li class="none">{t('No groups.')}</li>{/each}
   {:else if kind === 'roles'}
     {#each roles as { layer, rev, owner, item: [name, r] } (layer + name)}
       <li class={layer}>
         <div class="head">
           <span class="name mono">{name}</span><LayerTag {layer} {rev} {owner} />
           <span class="flags">
-            {#if r.rebase_on_save}<span class="flag">rebase on save</span>{/if}
-            {#if r.ephemeral_ttl}<span class="flag" title="Records it creates are removed after {humanDuration(r.ephemeral_ttl)}">ephemeral, {humanDuration(r.ephemeral_ttl)}</span>{/if}
-            {#if r.max_changes_per_request}<span class="flag">≤ {r.max_changes_per_request} changes / request</span>{/if}
+            {#if r.rebase_on_save}<span class="flag">{t('rebase on save')}</span>{/if}
+            {#if r.ephemeral_ttl}<span class="flag" title={t('Records it creates are removed after {duration}', { duration: humanDuration(r.ephemeral_ttl) })}>{t('ephemeral, {duration}', { duration: humanDuration(r.ephemeral_ttl) })}</span>{/if}
+            {#if r.max_changes_per_request}<span class="flag">{t('≤ {n} changes / request', { n: r.max_changes_per_request })}</span>{/if}
           </span>
         </div>
         {#if r.description}<p class="desc">{r.description}</p>{/if}
         <div class="rules">{#each r.rules as rule, i (i)}<RuleLine {rule} />{/each}</div>
       </li>
-    {:else}<li class="none">No roles.</li>{/each}
+    {:else}<li class="none">{t('No roles.')}</li>{/each}
   {:else if kind === 'bindings'}
     {#each bindings as { layer, rev, name, owner, item: b }, i (layer + i)}
       <li class="{layer} binding">
@@ -60,7 +61,7 @@
         {#if name}<div class="bname mono">{name}</div>{/if}
         <div class="grant">
           <span class="role mono">{b.role}</span><span class="at">@</span><span class="team" class:derived={!!b.team_from} title={b.team_from ? teamFromText(b.team_from) : undefined}>{teamLabel(b.team, b.team_from)}</span>
-          <span class="arrow" aria-label="granted to">←</span>
+          <span class="arrow" aria-label={t('granted to')}>←</span>
           <span class="who">
             {#each b.groups ?? [] as g (g)}<span class="grp mono">{g}</span>{/each}
             {#each b.subjects ?? [] as m, k (k)}<Matcher {m} />{/each}
@@ -70,39 +71,39 @@
         {#if roleDefs[b.role]}
           {@const allows = bindingAllows(b, roleDefs)}
           <details class="allows">
-            <summary>What it allows</summary>
+            <summary>{t('What it allows')}</summary>
             {#if allows.length}
               <ul>{#each allows as a (a)}<li>{a}</li>{/each}</ul>
             {:else}
-              <p class="desc">Nothing: the role has no rule with an action this console knows.</p>
+              <p class="desc">{t('Nothing: the role has no rule with an action this console knows.')}</p>
             {/if}
-            <p class="desc small">Records created through it are owned by team <b>{teamLabel(b.team, b.team_from)}</b>{#if roleDefs[b.role]?.ephemeral_ttl} and removed after {humanDuration(roleDefs[b.role]?.ephemeral_ttl)}{/if}.</p>
+            <p class="desc small">{t('Records created through it are owned by team')} <b>{teamLabel(b.team, b.team_from)}</b>{#if roleDefs[b.role]?.ephemeral_ttl}{t(' and removed after {duration}', { duration: humanDuration(roleDefs[b.role]?.ephemeral_ttl) })}{/if}.</p>
           </details>
         {:else}
-          <p class="desc small">Role <span class="mono">{b.role}</span> is not defined.</p>
+          <p class="desc small">{t('Role')} <span class="mono">{b.role}</span> {t('is not defined.')}</p>
         {/if}
         </div>
         <LayerTag {layer} {rev} {owner} />
       </li>
-    {:else}<li class="none">No bindings.</li>{/each}
+    {:else}<li class="none">{t('No bindings.')}</li>{/each}
   {:else}
     {#each keys as { layer, rev, item: k } (layer + k.id)}
       <li class={layer}>
         <div class="head">
           <span class="name mono">{k.id}</span><LayerTag {layer} {rev} />
           <span class="flags">
-            {#if k.expires_at}<span class="flag">expires <RelTime iso={k.expires_at} /></span>{:else}<span class="flag warn">never expires</span>{/if}
+            {#if k.expires_at}<span class="flag">{t('expires')} <RelTime iso={k.expires_at} /></span>{:else}<span class="flag warn">{t('never expires')}</span>{/if}
           </span>
         </div>
         {#if k.description}<p class="desc">{k.description}</p>{/if}
         <dl class="kv">
-          <dt>app id</dt><dd class="mono">{k.app_id}</dd>
-          <dt>key hash</dt><dd class="mono" title={k.key_sha256}>sha256:{shortHash(k.key_sha256)}</dd>
-          <dt>grants</dt><dd class="mono">{k.roles.join(', ')} @ {k.teams.join(', ')}</dd>
-          {#if k.allowed_cidrs?.length}<dt>from</dt><dd class="mono">{k.allowed_cidrs.join(', ')}</dd>{/if}
+          <dt>{t('app id')}</dt><dd class="mono">{k.app_id}</dd>
+          <dt>{t('key hash')}</dt><dd class="mono" title={k.key_sha256}>sha256:{shortHash(k.key_sha256)}</dd>
+          <dt>{t('grants')}</dt><dd class="mono">{k.roles.join(', ')} @ {k.teams.join(', ')}</dd>
+          {#if k.allowed_cidrs?.length}<dt>{t('from')}</dt><dd class="mono">{k.allowed_cidrs.join(', ')}</dd>{/if}
         </dl>
       </li>
-    {:else}<li class="none">No virtual keys.</li>{/each}
+    {:else}<li class="none">{t('No virtual keys.')}</li>{/each}
   {/if}
 </ul>
 

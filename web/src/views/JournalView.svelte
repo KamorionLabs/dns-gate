@@ -6,6 +6,7 @@
   import { isRead } from '../lib/journal';
   import AuditItem from '../components/AuditItem.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n';
 
   const periods: { key: string; label: string; minutes?: number }[] = [
     { key: '24h', label: 'Last 24 hours', minutes: 24 * 60 },
@@ -117,7 +118,7 @@
       const d = new Date(e.time).toDateString();
       let g = out[out.length - 1];
       if (!g || g.day !== d) {
-        g = { day: d, label: d === today ? 'Today' : d === yesterday ? 'Yesterday' : dayLabel(e.time), items: [] };
+        g = { day: d, label: d === today ? t('Today') : d === yesterday ? t('Yesterday') : dayLabel(e.time), items: [] };
         out.push(g);
       }
       g.items.push(e);
@@ -132,49 +133,49 @@
 </script>
 
 <header class="head">
-  <p class="eyebrow">Journal</p>
-  <h1>Every write, refusal and drift, newest first</h1>
+  <p class="eyebrow">{t('Journal')}</p>
+  <h1>{t('Every write, refusal and drift, newest first')}</h1>
   {#if entries}
     <p class="meta">
-      <span class="num">{shown.length}</span>{cursor ? '+' : ''} events{#if refused}, <span class="num refused">{refused}</span> refused or failed{/if}{#if hiddenReads}<span class="sep" aria-hidden="true">{' · '}</span><span class="num">{hiddenReads}</span> {hiddenReads === 1 ? 'read' : 'reads'} hidden{/if}
+      <span class="num">{shown.length}</span>{cursor ? '+' : ''} {t('events')}{#if refused}, <span class="num refused">{refused}</span> {t('refused or failed')}{/if}{#if hiddenReads}<span class="sep" aria-hidden="true">{' · '}</span><span class="num">{hiddenReads}</span> {t(hiddenReads === 1 ? 'read hidden' : 'reads hidden')}{/if}
     </p>
   {/if}
 </header>
 
 <div class="filters">
   <label class="field">
-    <span class="sr-only">Zone</span>
+    <span class="sr-only">{t('Zone')}</span>
     <select value={filters.zone} onchange={(e) => router.setParams({ zone: e.currentTarget.value || undefined })}>
-      <option value="">All zones</option>
+      <option value="">{t('All zones')}</option>
       {#each zones as z (z.zone)}<option value={z.zone}>{z.zone}</option>{/each}
     </select>
     <span class="chev"><Icon name="chevron" size={12} /></span>
   </label>
   <label class="field who">
     <Icon name="search" size={14} />
-    <span class="sr-only">Actor</span>
-    <input type="search" placeholder="Actor: role, repo, email, key…" value={subjectInput} oninput={(e) => onSubject(e.currentTarget.value)} />
+    <span class="sr-only">{t('Actor')}</span>
+    <input type="search" placeholder={t('Actor: role, repo, email, key…')} value={subjectInput} oninput={(e) => onSubject(e.currentTarget.value)} />
   </label>
-  <div class="seg" role="radiogroup" aria-label="Actor category">
+  <div class="seg" role="radiogroup" aria-label={t('Actor category')}>
     {#each categories as c (c.key)}
-      <button type="button" role="radio" aria-checked={filters.category === c.key} onclick={() => router.setParams({ category: c.key || undefined })}>{c.label}</button>
+      <button type="button" role="radio" aria-checked={filters.category === c.key} onclick={() => router.setParams({ category: c.key || undefined })}>{t(c.label)}</button>
     {/each}
   </div>
-  <div class="seg" role="radiogroup" aria-label="Decision">
+  <div class="seg" role="radiogroup" aria-label={t('Decision')}>
     {#each decisions as d (d.key)}
-      <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{d.label}</button>
+      <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
     {/each}
   </div>
   <label class="field">
-    <span class="sr-only">Period</span>
+    <span class="sr-only">{t('Period')}</span>
     <select value={filters.period} onchange={(e) => router.setParams({ period: e.currentTarget.value || undefined })}>
-      {#each periods as pr (pr.key)}<option value={pr.key}>{pr.label}</option>{/each}
+      {#each periods as pr (pr.key)}<option value={pr.key}>{t(pr.label)}</option>{/each}
     </select>
     <span class="chev"><Icon name="chevron" size={12} /></span>
   </label>
-  <label class="toggle" title="Also show lookups and dry runs: lists, reads, plans and adoption previews">
+  <label class="toggle" title={t('Also show lookups and dry runs: lists, reads, plans and adoption previews')}>
     <input type="checkbox" checked={includeReads} onchange={(e) => router.setParams({ reads: e.currentTarget.checked ? '1' : undefined })} />
-    Include reads
+    {t('Include reads')}
   </label>
   {#if active}
     <button
@@ -183,34 +184,34 @@
       onclick={() => {
         subjectInput = '';
         router.setParams({ zone: undefined, subject: undefined, category: undefined, decision: undefined, period: undefined, reads: undefined });
-      }}>Clear</button
+      }}>{t('Clear')}</button
     >
   {/if}
 </div>
 
 {#if error}
-  <div class="empty"><strong>The journal could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('The journal could not be loaded')}</strong>{error}</div>
 {:else if !entries}
   <div class="loading">
     {#each [0, 1, 2] as i (i)}<div class="skeleton row"></div>{/each}
   </div>
 {:else if shown.length === 0}
   <div class="empty">
-    <strong>Nothing recorded</strong>
-    {#if hiddenReads}Only reads match these filters: turn on Include reads to see them.{:else}No event matches these filters.{/if}
+    <strong>{t('Nothing recorded')}</strong>
+    {#if hiddenReads}{t('Only reads match these filters: turn on Include reads to see them.')}{:else}{t('No event matches these filters.')}{/if}
   </div>
 {:else}
   <div class="timeline">
     {#each groups as g (g.day)}
       <section>
-        <h2 class="day">{g.label} <span class="dcount num">{g.items.length} {g.items.length === 1 ? 'event' : 'events'}</span></h2>
+        <h2 class="day">{g.label} <span class="dcount num">{t(g.items.length === 1 ? '{n} event' : '{n} events', { n: g.items.length })}</span></h2>
         {#each g.items as e (e.request_id + e.time)}<AuditItem entry={e} />{/each}
       </section>
     {/each}
   </div>
   {#if cursor}
     <div class="more">
-      <button class="btn" type="button" onclick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load older events'}</button>
+      <button class="btn" type="button" onclick={loadMore} disabled={loadingMore}>{loadingMore ? t('Loading…') : t('Load older events')}</button>
     </div>
   {/if}
 {/if}

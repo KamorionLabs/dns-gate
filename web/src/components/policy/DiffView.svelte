@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../lib/i18n';
   let { diff }: { diff: string } = $props();
   const lines = $derived(
     diff.split('\n').map((l) => ({
@@ -8,7 +9,7 @@
   );
 </script>
 
-<pre class="diff mono" aria-label="YAML diff">{#each lines as l, i (i)}<span class="ln {l.kind}">{l.kind === 'hunk' ? '⋯' : l.text}</span>
+<pre class="diff mono" aria-label={t('YAML diff')}>{#each lines as l, i (i)}<span class="ln {l.kind}">{l.kind === 'hunk' ? '⋯' : l.text}</span>
 {/each}</pre>
 
 <style>

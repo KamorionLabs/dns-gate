@@ -5,7 +5,7 @@
   import ManageZone from '../components/ManageZone.svelte';
   import { router, zoneHref, journalHref, connectHref } from '../lib/router.svelte';
   import { statusHelp, statusLabel } from '../lib/labels';
-  import { managedSplit, plural, zoneFilters, zoneNeedsAttention, type ZoneFilter } from '../lib/zones';
+  import { managedSplit, zoneFilters, zoneNeedsAttention, type ZoneFilter } from '../lib/zones';
   import HealthSummary from '../components/HealthSummary.svelte';
   import Seal from '../components/Seal.svelte';
   import RelTime from '../components/RelTime.svelte';
@@ -13,6 +13,7 @@
   import ProviderBadge from '../components/ProviderBadge.svelte';
   import { providerLabel } from '../lib/labels';
   import { folderLabel, folderOptions, inFolder } from '../lib/folders';
+  import { t, num } from '../lib/i18n';
 
   let all = $state<ZoneSummary[] | null>(null);
   let error = $state<string | null>(null);
@@ -71,10 +72,10 @@
   const shownUnmanaged = $derived(filter === 'all' || filter === 'unmanaged' ? unmanaged.filter(match) : []);
 
   const tabs = $derived([
-    { key: 'all', label: 'All', n: (all ?? []).length },
-    { key: 'managed', label: 'Managed', n: managed.length },
-    { key: 'unmanaged', label: 'Not managed', n: unmanaged.length },
-    { key: 'attention', label: 'Needs attention', n: attention.length },
+    { key: 'all', label: t('All'), n: (all ?? []).length },
+    { key: 'managed', label: t('Managed'), n: managed.length },
+    { key: 'unmanaged', label: t('Not managed'), n: unmanaged.length },
+    { key: 'attention', label: t('Needs attention'), n: attention.length },
   ]);
 
   // Hundreds of zones that are not managed: shown a page at a time.
@@ -104,20 +105,23 @@
   const totals = $derived(managed.reduce((t, z) => ({ managed: t.managed + z.managed, rrsets: t.rrsets + z.rrsets }), { managed: 0, rrsets: 0 }));
   const adoptZone = $derived(managed.find((z) => z.foreign > 0) ?? managed[0]);
   const exportZone = $derived(managed.find((z) => z.managed > 0));
+  // What the search and the folder filter ask for, in "No zone matches …".
+  const wanted = () =>
+    q && folderSel ? t('“{q}” in folder {folder}', { q, folder: folderSel }) : q ? `“${q}”` : folderSel ? t('folder {folder}', { folder: folderSel }) : '';
 </script>
 
 <header class="head">
-  <h1>Zones</h1>
+  <h1>{t('Zones')}</h1>
   {#if all}
     <p class="split">
-      <span><b class="num">{managed.length.toLocaleString('en')}</b> managed by the gate</span>
+      <span><b class="num">{num(managed.length)}</b> {t('managed by the gate')}</span>
       <span class="sep" aria-hidden="true">·</span>
-      <span><b class="num">{unmanaged.length.toLocaleString('en')}</b> not managed (read-only)</span>
+      <span><b class="num">{num(unmanaged.length)}</b> {t('not managed (read-only)')}</span>
       {#if managed.length}
         <span class="sep" aria-hidden="true">·</span>
-        <span class="dim">{plural(totals.managed, 'record set')} managed across them</span>
+        <span class="dim">{t(totals.managed === 1 ? '{n} record set managed across them' : '{n} record sets managed across them', { n: num(totals.managed) })}</span>
       {/if}
-      {#if !guide}<button class="reopen" type="button" onclick={() => setGuide(true)}>How the gate works</button>{/if}
+      {#if !guide}<button class="reopen" type="button" onclick={() => setGuide(true)}>{t('How the gate works')}</button>{/if}
     </p>
   {:else if !error}
     <div class="skeleton" style:height="18px" style:width="min(420px, 100%)"></div>
@@ -130,22 +134,27 @@
     {#if guide}
       <aside class="guide" aria-labelledby="guide-title">
         <div class="guide-head">
-          <h2 id="guide-title">How the gate works</h2>
-          <button class="btn quiet icon" type="button" aria-label="Dismiss the guide" title="Dismiss" onclick={() => setGuide(false)}><Icon name="x" size={14} /></button>
+          <h2 id="guide-title">{t('How the gate works')}</h2>
+          <button class="btn quiet icon" type="button" aria-label={t('Dismiss the guide')} title={t('Dismiss')} onclick={() => setGuide(false)}><Icon name="x" size={14} /></button>
         </div>
         <p class="lead">
-          The gate holds the keys of the DNS {providers.length > 1 ? 'providers' : 'provider'}{providers.length ? ` (${providers.map(providerLabel).join(', ')})` : ''} and changes DNS records for teams, within their permissions. A zone is either
-          <b>managed by the gate</b> (changes go through it) or <b>not managed</b> (shown read-only). In a managed zone, each record set has a status:
+          {t(
+            providers.length > 1
+              ? 'The gate holds the keys of the DNS providers{list} and changes DNS records for teams, within their permissions. A zone is either'
+              : 'The gate holds the keys of the DNS provider{list} and changes DNS records for teams, within their permissions. A zone is either',
+            { list: providers.length ? ` (${providers.map(providerLabel).join(', ')})` : '' },
+          )}
+          <b>{t('managed by the gate')}</b> {t('(changes go through it) or')} <b>{t('not managed')}</b> {t('(shown read-only). In a managed zone, each record set has a status:')}
         </p>
         <dl class="legend">
           {#each legend as st (st)}
             <div><dt><Seal status={st} size={12} />{statusLabel[st]}</dt><dd>{statusHelp[st]}</dd></div>
           {/each}
         </dl>
-        <ul class="next" aria-label="Next steps">
-          {#if adoptZone}<li><a href={zoneHref(adoptZone.zone, { status: 'foreign' })}>Adopt existing records <Icon name="arrow" size={14} /></a></li>{/if}
-          {#if exportZone}<li><a href={zoneHref(exportZone.zone, { export: 'terraform' })}>Export Terraform <Icon name="arrow" size={14} /></a></li>{/if}
-          <li><a href={connectHref()}>Connect your tools <Icon name="arrow" size={14} /></a></li>
+        <ul class="next" aria-label={t('Next steps')}>
+          {#if adoptZone}<li><a href={zoneHref(adoptZone.zone, { status: 'foreign' })}>{t('Adopt existing records')} <Icon name="arrow" size={14} /></a></li>{/if}
+          {#if exportZone}<li><a href={zoneHref(exportZone.zone, { export: 'terraform' })}>{t('Export Terraform')} <Icon name="arrow" size={14} /></a></li>{/if}
+          <li><a href={connectHref()}>{t('Connect your tools')} <Icon name="arrow" size={14} /></a></li>
         </ul>
       </aside>
     {/if}
@@ -153,35 +162,35 @@
 {/if}
 
 {#if error}
-  <div class="empty"><strong>Zones could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('Zones could not be loaded')}</strong>{error}</div>
 {:else}
   <div class="toolbar">
     <label class="field search">
       <Icon name="search" size={14} />
-      <span class="sr-only">Search zones</span>
-      <input type="search" placeholder="Search zones" value={searchInput} oninput={(e) => onSearch(e.currentTarget.value)} />
+      <span class="sr-only">{t('Search zones')}</span>
+      <input type="search" placeholder={t('Search zones')} value={searchInput} oninput={(e) => onSearch(e.currentTarget.value)} />
     </label>
     {#if folders.length || folderSel}
       <label class="field folder">
         <Icon name="folder" size={14} />
-        <span class="sr-only">Folder</span>
+        <span class="sr-only">{t('Folder')}</span>
         <select value={folderSel} onchange={(e) => router.setParams({ folder: e.currentTarget.value || undefined })}>
-          <option value="">All folders</option>
+          <option value="">{t('All folders')}</option>
           {#each folders.includes(folderSel) || !folderSel ? folders : [folderSel, ...folders] as f (f)}<option value={f}>{folderLabel(f)}</option>{/each}
         </select>
         <span class="chev"><Icon name="chevron" size={12} /></span>
       </label>
     {/if}
-    <div class="tabs" role="radiogroup" aria-label="Show zones">
-      {#each tabs as t (t.key)}
+    <div class="tabs" role="radiogroup" aria-label={t('Show zones')}>
+      {#each tabs as tab (tab.key)}
         <button
           type="button"
           role="radio"
-          aria-checked={filter === t.key}
-          class:hot={t.key === 'attention' && t.n > 0}
-          onclick={() => router.setParams({ filter: t.key === 'all' ? undefined : t.key })}
+          aria-checked={filter === tab.key}
+          class:hot={tab.key === 'attention' && tab.n > 0}
+          onclick={() => router.setParams({ filter: tab.key === 'all' ? undefined : tab.key })}
         >
-          {t.label}<span class="count num">{all ? t.n.toLocaleString('en') : '…'}</span>
+          {tab.label}<span class="count num">{all ? num(tab.n) : '…'}</span>
         </button>
       {/each}
     </div>
@@ -195,38 +204,38 @@
     {#if filter !== 'unmanaged'}
       <section aria-labelledby="managed-title">
         <h2 class="sec" id="managed-title">
-          {filter === 'attention' ? 'Needs attention' : 'Managed by the gate'}
+          {filter === 'attention' ? t('Needs attention') : t('Managed by the gate')}
           <span class="count num">{shownManaged.length}</span>
         </h2>
         {#if shownManaged.length === 0}
           <p class="none">
-            {#if q || folderSel}No managed zone matches {q ? `“${q}”` : ''}{q && folderSel ? ' in ' : ''}{folderSel ? `folder ${folderSel}` : ''}.
-            {:else if filter === 'attention'}Nothing needs attention: no drifted or pending record set.
-            {:else if unmanaged.length}No zone is managed yet. Bring a zone of the account under management below, or add it to the gate configuration.
-            {:else}No zone is managed yet. Add zones to the gate configuration to see them here.{/if}
+            {#if q || folderSel}{t('No managed zone matches {what}.', { what: wanted() })}
+            {:else if filter === 'attention'}{t('Nothing needs attention: no drifted or pending record set.')}
+            {:else if unmanaged.length}{t('No zone is managed yet. Bring a zone of the account under management below, or add it to the gate configuration.')}
+            {:else}{t('No zone is managed yet. Add zones to the gate configuration to see them here.')}{/if}
           </p>
         {:else}
           <ol class="register">
             {#each shownManaged as z (z.zone)}
               <li class="row">
-                <a class="cover" href={zoneHref(z.zone)} aria-label="Open {z.zone}"></a>
+                <a class="cover" href={zoneHref(z.zone)} aria-label={t('Open {zone}', { zone: z.zone })}></a>
                 <div class="ident">
                   <h3 class="mono">{z.zone} <ProviderBadge provider={z.provider} /></h3>
-                  <span class="meta"><span class="num">{z.rrsets.toLocaleString('en')}</span> record sets · synced <RelTime iso={z.last_synced_at} />{#if z.folder} · <span class="fold mono" title="Folder at the DNS provider"><Icon name="folder" size={12} />{z.folder}</span>{/if}</span>
+                  <span class="meta"><span class="num">{num(z.rrsets)}</span> {t('record sets')} · {t('synced')} <RelTime iso={z.last_synced_at} />{#if z.folder} · <span class="fold mono" title={t('Folder at the DNS provider')}><Icon name="folder" size={12} />{z.folder}</span>{/if}</span>
                 </div>
                 <div class="state">
                   <span class="splitz">{managedSplit(z)}</span>
                   {#if z.tainted > 0}
-                    <a class="chip wax" href={zoneHref(z.zone, { status: 'tainted' })} title={statusHelp.tainted}><Seal status="tainted" size={12} />{z.tainted} drifted</a>
+                    <a class="chip wax" href={zoneHref(z.zone, { status: 'tainted' })} title={statusHelp.tainted}><Seal status="tainted" size={12} />{(z.tainted === 1 ? t('1 drifted') : t('{n} drifted', { n: z.tainted }))}</a>
                   {/if}
                   {#if z.pending > 0}
-                    <a class="chip brass" href={zoneHref(z.zone, { status: 'pending' })} title={statusHelp.pending}><Seal status="pending" size={12} />{z.pending} pending</a>
+                    <a class="chip brass" href={zoneHref(z.zone, { status: 'pending' })} title={statusHelp.pending}><Seal status="pending" size={12} />{t('{n} pending', { n: z.pending })}</a>
                   {/if}
                 </div>
                 <div class="last">
-                  {#if z.last_write_at}<span class="lbl">Last write</span> <RelTime iso={z.last_write_at} />{:else}<span class="never">No gate write yet</span>{/if}
+                  {#if z.last_write_at}<span class="lbl">{t('Last write')}</span> <RelTime iso={z.last_write_at} />{:else}<span class="never">{t('No gate write yet')}</span>{/if}
                 </div>
-                <a class="journal" href={journalHref({ zone: z.zone })} aria-label="Journal of {z.zone}"><Icon name="history" size={14} /><span>Journal</span></a>
+                <a class="journal" href={journalHref({ zone: z.zone })} aria-label={t('Journal of {zone}', { zone: z.zone })}><Icon name="history" size={14} /><span>{t('Journal')}</span></a>
               </li>
             {/each}
           </ol>
@@ -237,39 +246,41 @@
     {#if (filter === 'all' || filter === 'unmanaged') && unmanaged.length}
       <section class="discovered" aria-labelledby="discovered-title">
         <div class="dhead">
-          <h2 class="sec" id="discovered-title">Not managed (read-only) <span class="count num">{shownUnmanaged.length.toLocaleString('en')}</span></h2>
+          <h2 class="sec" id="discovered-title">{t('Not managed (read-only)')} <span class="count num">{shownUnmanaged.length.toLocaleString('en')}</span></h2>
           <p class="hint">
-            Found at the DNS {providers.length > 1 ? 'providers' : 'provider'}. The gate shows them read-only: no write and no adoption until a zone is managed. Their records are read when you open them.
-            {#if !admin}Only a policy administrator can bring a zone under management.{/if}
+            {providers.length > 1
+              ? t('Found at the DNS providers. The gate shows them read-only: no write and no adoption until a zone is managed. Their records are read when you open them.')
+              : t('Found at the DNS provider. The gate shows them read-only: no write and no adoption until a zone is managed. Their records are read when you open them.')}
+            {#if !admin}{t('Only a policy administrator can bring a zone under management.')}{/if}
           </p>
         </div>
         {#if shownUnmanaged.length === 0}
-          <p class="none">No zone matches {q ? `“${q}”` : ''}{q && folderSel ? ' in ' : ''}{folderSel ? `folder ${folderSel}` : ''}.</p>
+          <p class="none">{t('No zone matches {what}.', { what: wanted() })}</p>
         {:else}
           <ul class="compact">
             {#each pageUnmanaged as z (z.zone)}
               <li class="mini" class:open={managing === z.zone}>
                 <a class="zname mono" href={zoneHref(z.zone)}>{z.zone}</a>
                 {#if multiProvider}<ProviderBadge provider={z.provider} />{/if}
-                {#if z.folder}<span class="mmeta fold mono" title="Folder at the DNS provider"><Icon name="folder" size={12} />{z.folder}</span>{/if}
-                {#if z.last_synced_at}<span class="mmeta">{plural(z.rrsets, 'record set')}</span>{/if}
+                {#if z.folder}<span class="mmeta fold mono" title={t('Folder at the DNS provider')}><Icon name="folder" size={12} />{z.folder}</span>{/if}
+                {#if z.last_synced_at}<span class="mmeta">{t(z.rrsets === 1 ? '{n} record set' : '{n} record sets', { n: num(z.rrsets) })}</span>{/if}
                 {#if admin && managing !== z.zone}
-                  <button class="btn quiet small manage" type="button" onclick={() => (managing = z.zone)} aria-label="Manage {z.zone}…">Manage…</button>
+                  <button class="btn quiet small manage" type="button" onclick={() => (managing = z.zone)} aria-label={t('Manage {zone}…', { zone: z.zone })}>{t('Manage…')}</button>
                 {/if}
                 {#if managing === z.zone}
                   <div class="unfold">
                     <ManageZone zone={z.zone} {me} />
-                    <button class="btn quiet small" type="button" onclick={() => (managing = null)}>Cancel</button>
+                    <button class="btn quiet small" type="button" onclick={() => (managing = null)}>{t('Cancel')}</button>
                   </div>
                 {/if}
               </li>
             {/each}
           </ul>
           <div class="pager">
-            <span class="dim">Showing <span class="num">{pageUnmanaged.length.toLocaleString('en')}</span> of <span class="num">{shownUnmanaged.length.toLocaleString('en')}</span></span>
+            <span class="dim">{t('Showing')} <span class="num">{num(pageUnmanaged.length)}</span> {t('of')} <span class="num">{num(shownUnmanaged.length)}</span></span>
             {#if pageUnmanaged.length < shownUnmanaged.length}
-              <button class="btn" type="button" onclick={() => (limit += STEP)}>Show {Math.min(STEP, shownUnmanaged.length - pageUnmanaged.length)} more</button>
-              <button class="btn quiet" type="button" onclick={() => (limit = shownUnmanaged.length)}>Show all</button>
+              <button class="btn" type="button" onclick={() => (limit += STEP)}>{t('Show {n} more', { n: Math.min(STEP, shownUnmanaged.length - pageUnmanaged.length) })}</button>
+              <button class="btn quiet" type="button" onclick={() => (limit = shownUnmanaged.length)}>{t('Show all')}</button>
             {/if}
           </div>
         {/if}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"mime"
@@ -163,6 +164,7 @@ func (s *Server) handleUIAPI(w http.ResponseWriter, r *http.Request) {
 			Teams:       nonNil(me.Teams),
 			Groups:      nonNil(me.Groups),
 			Permissions: s.pol.Permissions(me),
+			UI:          uiapi.MeUI{Locale: cmp.Or(s.cfg.Config.UI.Locale, "en"), Theme: cmp.Or(s.cfg.Config.UI.Theme, "ledger"), InstanceName: s.cfg.Config.UI.InstanceName},
 		}
 		if me.Client != nil {
 			out.Client = &uiapi.MeClient{ID: me.Client.ID, Name: me.Client.Name, Zones: nonNil(me.Client.Zones), Surfaces: nonNil(me.Client.Surfaces)}

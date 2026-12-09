@@ -18,21 +18,33 @@
   import TransfersView from './views/TransfersView.svelte';
   import TransferView from './views/TransferView.svelte';
 
+  import { applyBrand } from './lib/theme';
+  import { locale, setLocale, t } from './lib/i18n';
+
   // Nothing of the console is drawn before the gate has confirmed who is
   // signed in: without a session the 401 sends the browser to the sign-in
   // page, and the header, navigation and views (with their own API calls)
   // must not show meanwhile.
   let me = $state<Me | null>(null);
   let failure = $state<string | null>(null);
+  // Bumped when /me brings another language: texts are rendered again in it.
+  let lang = $state(locale());
 
   function identify() {
     failure = null;
     api
       .me()
-      .then((m) => (me = m))
+      .then((m) => {
+        if (m.ui) {
+          applyBrand(m.ui.theme);
+          setLocale(m.ui.locale);
+          lang = locale();
+        }
+        me = m;
+      })
       .catch((e: Error) => {
         // 401: the request layer is already redirecting to sign-in.
-        if (!(e instanceof ApiError && e.status === 401)) failure = e.message || 'The gate did not answer';
+        if (!(e instanceof ApiError && e.status === 401)) failure = e.message || t('The gate did not answer');
       });
   }
   $effect(identify);
@@ -42,15 +54,16 @@
   <div class="gate" aria-live="polite">
     {#if failure}
       <div class="empty">
-        <strong>The console could not identify you</strong>
+        <strong>{t('The console could not identify you')}</strong>
         {failure}
-        <p><button class="btn" type="button" onclick={identify}>Try again</button></p>
+        <p><button class="btn" type="button" onclick={identify}>{t('Try again')}</button></p>
       </div>
     {:else}
-      <p class="signing">Signing in…</p>
+      <p class="signing">{t('Signing in…')}</p>
     {/if}
   </div>
 {:else}
+{#key lang}
 <Header {me} />
 
 <main>
@@ -81,6 +94,7 @@
 </main>
 
 <Footer />
+{/key}
 {/if}
 
 <style>

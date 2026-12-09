@@ -4,6 +4,7 @@
   import ChipsInput from '../ChipsInput.svelte';
   import FieldError from '../FieldError.svelte';
   import Icon from '../Icon.svelte';
+  import { t } from '../../lib/i18n';
 
   let {
     matchers = $bindable([]),
@@ -21,29 +22,29 @@
     <div class="m">
       <div class="row">
         <label class="field iss">
-          <span class="sr-only">Issuer</span>
+          <span class="sr-only">{t('Issuer')}</span>
           <select bind:value={m.issuer}>
             {#each issuers as is (is)}<option value={is}>{is}</option>{/each}
             {#if m.issuer && !issuers.includes(m.issuer)}<option value={m.issuer}>{m.issuer}</option>{/if}
           </select>
           <span class="chev"><Icon name="chevron" size={12} /></span>
         </label>
-        <button type="button" class="btn quiet icon" aria-label="Remove {noun}" onclick={() => (matchers = matchers.filter((_, k) => k !== i))}><Icon name="trash" size={14} /></button>
+        <button type="button" class="btn quiet icon" aria-label={t('Remove {noun}', { noun: t(noun) })} onclick={() => (matchers = matchers.filter((_, k) => k !== i))}><Icon name="trash" size={14} /></button>
       </div>
       <FieldError {errors} path="{path}[{i}].issuer" />
       {#each m.claims as c, j (j)}
         <div class="claim">
-          <input class="key mono" aria-label="Claim name" placeholder="claim" bind:value={c.key} />
-          <span class="eq">matches</span>
-          <ChipsInput bind:values={c.values} label="Values for {c.key}" placeholder="value or glob, Enter to add" />
-          <button type="button" class="btn quiet icon" aria-label="Remove claim" onclick={() => (m.claims = m.claims.filter((_, k) => k !== j))}><Icon name="x" size={12} /></button>
+          <input class="key mono" aria-label={t('Claim name')} placeholder={t('claim')} bind:value={c.key} />
+          <span class="eq">{t('matches')}</span>
+          <ChipsInput bind:values={c.values} label={t('Values for {claim}', { claim: c.key })} placeholder={t('value or glob, Enter to add')} />
+          <button type="button" class="btn quiet icon" aria-label={t('Remove claim')} onclick={() => (m.claims = m.claims.filter((_, k) => k !== j))}><Icon name="x" size={12} /></button>
         </div>
       {/each}
-      <button type="button" class="link" onclick={() => (m.claims = [...m.claims, { key: '', values: [] }])}><Icon name="plus" size={12} /> claim</button>
+      <button type="button" class="link" onclick={() => (m.claims = [...m.claims, { key: '', values: [] }])}><Icon name="plus" size={12} /> {t('claim')}</button>
     </div>
   {/each}
   <FieldError {errors} path={path} />
-  <button type="button" class="link" onclick={add}><Icon name="plus" size={12} /> {noun}</button>
+  <button type="button" class="link" onclick={add}><Icon name="plus" size={12} /> {t(noun)}</button>
 </div>
 
 <style>

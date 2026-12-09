@@ -1,6 +1,7 @@
 // Record forms in plain words: one set of fields per record type, the
 // values they produce (zone-file presentation format), and their validation.
 import type { RRset } from './types';
+import { t } from './i18n';
 
 export const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'CAA'] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
@@ -220,30 +221,30 @@ export function validateValue(type: RecordType, f: ValueFields): Record<string, 
   const e: Record<string, string> = {};
   const v = (k: string) => (f[k] ?? '').trim();
   const need = (k: string, label: string) => {
-    if (!v(k)) e[k] = `${label} is required`;
+    if (!v(k)) e[k] = t('{label} is required', { label: t(label) });
     return !!v(k);
   };
   const name = (k: string, label: string) => {
     if (!need(k, label)) return;
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v(k))) e[k] = `${label} must be a name, not an IP address`;
-    else if (!isHostname(v(k))) e[k] = `${label} is not a valid name (letters, digits, hyphens, dots)`;
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(v(k))) e[k] = t('{label} must be a name, not an IP address', { label: t(label) });
+    else if (!isHostname(v(k))) e[k] = t('{label} is not a valid name (letters, digits, hyphens, dots)', { label: t(label) });
   };
   const number = (k: string, label: string, max: number) => {
-    if (need(k, label) && !isInt(v(k), 0, max)) e[k] = `${label} is a number from 0 to ${max}`;
+    if (need(k, label) && !isInt(v(k), 0, max)) e[k] = t('{label} is a number from 0 to {max}', { label: t(label), max });
   };
   switch (type) {
     case 'A':
-      if (need('address', 'The address') && !isIPv4(v('address'))) e.address = 'Not an IPv4 address (for example 203.0.113.10)';
+      if (need('address', 'The address') && !isIPv4(v('address'))) e.address = t('Not an IPv4 address (for example 203.0.113.10)');
       break;
     case 'AAAA':
-      if (need('address', 'The address') && !isIPv6(v('address'))) e.address = 'Not an IPv6 address (for example 2001:db8::10)';
+      if (need('address', 'The address') && !isIPv6(v('address'))) e.address = t('Not an IPv6 address (for example 2001:db8::10)');
       break;
     case 'CNAME':
       name('target', 'The target');
       break;
     case 'TXT':
-      if (!(f.text ?? '').length) e.text = 'The text is required';
-      else if ((f.text ?? '').length > 4000) e.text = 'The text is too long (4000 characters at most)';
+      if (!(f.text ?? '').length) e.text = t('The text is required');
+      else if ((f.text ?? '').length > 4000) e.text = t('The text is too long (4000 characters at most)');
       break;
     case 'MX':
       number('priority', 'Priority', 65535);
@@ -252,12 +253,12 @@ export function validateValue(type: RecordType, f: ValueFields): Record<string, 
     case 'SRV':
       number('priority', 'Priority', 65535);
       number('weight', 'Weight', 65535);
-      if (need('port', 'Port') && !isInt(v('port'), 1, 65535)) e.port = 'Port is a number from 1 to 65535';
+      if (need('port', 'Port') && !isInt(v('port'), 1, 65535)) e.port = t('Port is a number from 1 to 65535');
       name('target', 'The server');
       break;
     case 'CAA':
       number('flags', 'Flags', 255);
-      if (!['issue', 'issuewild', 'iodef'].includes(v('tag'))) e.tag = 'Choose issue, issuewild or iodef';
+      if (!['issue', 'issuewild', 'iodef'].includes(v('tag'))) e.tag = t('Choose issue, issuewild or iodef');
       need('value', 'The authority');
       break;
   }
@@ -275,8 +276,8 @@ export function normalizeHost(input: string, zone: string): string {
 export function validateHost(host: string): string | null {
   if (host === '@') return null;
   const labels = host.split('.');
-  if (labels.some((l, i) => (l === '*' ? i !== 0 : !LABEL.test(l)))) return 'Use letters, digits, hyphens and underscores, labels separated by dots ("*" only first)';
-  if (host.length > 200) return 'The name is too long';
+  if (labels.some((l, i) => (l === '*' ? i !== 0 : !LABEL.test(l)))) return t('Use letters, digits, hyphens and underscores, labels separated by dots ("*" only first)');
+  if (host.length > 200) return t('The name is too long');
   return null;
 }
 
@@ -289,7 +290,7 @@ export const TTL_PRESETS: { seconds: number; label: string }[] = [
 ];
 
 export function validateTTL(ttl: number): string | null {
-  if (!Number.isInteger(ttl) || ttl < 1 || ttl > 604800) return 'The TTL is a number of seconds from 1 to 604800 (7 days)';
+  if (!Number.isInteger(ttl) || ttl < 1 || ttl > 604800) return t('The TTL is a number of seconds from 1 to 604800 (7 days)');
   return null;
 }
 
@@ -334,23 +335,23 @@ export interface Neighbour {
 export function checkDraft(d: RecordDraft, zone: string, existing: Neighbour[], editing?: Neighbour): DraftCheck {
   const host = normalizeHost(d.host, zone);
   const c: DraftCheck = { values: d.values.map((v) => validateValue(d.type, v)), form: [], ok: true };
-  const hostErr = d.host.trim() === '' ? 'Type a name, or @ for the zone itself' : validateHost(host);
+  const hostErr = d.host.trim() === '' ? t('Type a name, or @ for the zone itself') : validateHost(host);
   if (hostErr) c.host = hostErr;
   const ttlErr = validateTTL(d.ttl);
   if (ttlErr) c.ttl = ttlErr;
-  if (!d.values.length) c.form.push('Add at least one value');
+  if (!d.values.length) c.form.push(t('Add at least one value'));
   const spec = typeSpecs[d.type];
-  if (spec.single && d.values.length > 1) c.form.push(`A ${d.type} record set has a single ${spec.noun}`);
-  if (d.type === 'CNAME' && host === '@') c.host = 'A CNAME cannot be at the zone apex: use an A or AAAA record';
+  if (spec.single && d.values.length > 1) c.form.push(t('A {type} record set has a single {noun}', { type: d.type, noun: t(spec.noun) }));
+  if (d.type === 'CNAME' && host === '@') c.host = t('A CNAME cannot be at the zone apex: use an A or AAAA record');
   const vals = draftValues(d);
   vals.forEach((v, i) => {
-    if (vals.indexOf(v) !== i && Object.keys(c.values[i] ?? {}).length === 0) c.values[i] = { _: 'Same value twice' };
+    if (vals.indexOf(v) !== i && Object.keys(c.values[i] ?? {}).length === 0) c.values[i] = { _: t('Same value twice') };
   });
   if (!c.host) {
     const others = existing.filter((n) => n.host === host && !(editing && n.host === editing.host && n.type === editing.type));
-    if (!editing && others.some((n) => n.type === d.type)) c.form.push(`${displayName(host, zone)} already has ${d.type} records: a name has one record set per type, open it in the list to change it`);
-    else if (d.type === 'CNAME' && others.length) c.form.push(`${displayName(host, zone)} already has other records (${[...new Set(others.map((o) => o.type))].join(', ')}): a CNAME must be alone at its name`);
-    else if (d.type !== 'CNAME' && others.some((n) => n.type === 'CNAME')) c.form.push(`${displayName(host, zone)} is a CNAME: no other record can be added at this name`);
+    if (!editing && others.some((n) => n.type === d.type)) c.form.push(t('{name} already has {type} records: a name has one record set per type, open it in the list to change it', { name: displayName(host, zone), type: d.type }));
+    else if (d.type === 'CNAME' && others.length) c.form.push(t('{name} already has other records ({types}): a CNAME must be alone at its name', { name: displayName(host, zone), types: [...new Set(others.map((o) => o.type))].join(', ') }));
+    else if (d.type !== 'CNAME' && others.some((n) => n.type === 'CNAME')) c.form.push(t('{name} is a CNAME: no other record can be added at this name', { name: displayName(host, zone) }));
   }
   c.ok = !c.host && !c.ttl && !c.form.length && c.values.every((v) => Object.keys(v).length === 0);
   return c;

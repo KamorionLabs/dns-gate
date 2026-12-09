@@ -8,6 +8,7 @@
   import ChipsInput from '../components/ChipsInput.svelte';
   import Seal from '../components/Seal.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n';
 
   const ACTIONS = ['dns.record.write', 'dns.forward.write', 'dns.read', 'dns.record.adopt', 'ui.read', 'policy.read', 'policy.propose', 'policy.approve'];
   const TYPES = ['', 'A', 'AAAA', 'CNAME', 'APEX', 'TXT', 'MX', 'NS', 'SRV', 'CAA', 'URLFWD'];
@@ -62,7 +63,8 @@
         type: type || undefined,
         revision_id: revisionId || undefined,
       });
-      asked = `${action} on ${host.trim() ? host.trim() + ' ' : ''}${type ? type + ' ' : ''}in ${zone}`;
+      const what = [host.trim(), type].filter(Boolean).join(' ');
+      asked = what ? t('{action} on {what} in {zone}', { action, what, zone }) : t('{action} on in {zone}', { action, zone });
     } catch (e) {
       if (!(e instanceof ApiError && e.reason === 'reauth_required')) error = (e as Error).message;
     } finally {
@@ -71,45 +73,45 @@
   }
 </script>
 
-<PolicyFrame tab="simulate" title="Would this identity be allowed?">
+<PolicyFrame tab="simulate" title={t('Would this identity be allowed?')}>
   {#snippet children(p)}
     <div class="layout">
       <form class="form" onsubmit={(e) => { e.preventDefault(); run(); }}>
-        <div class="presets"><span class="lbl">Start from</span>{#each presets as pr (pr.label)}<button class="btn quiet" type="button" onclick={() => usePreset(pr)}>{pr.label}</button>{/each}</div>
+        <div class="presets"><span class="lbl">{t('Start from')}</span>{#each presets as pr (pr.label)}<button class="btn quiet" type="button" onclick={() => usePreset(pr)}>{t(pr.label)}</button>{/each}</div>
 
         <fieldset>
-          <legend>Token</legend>
-          <label><span class="lbl">Issuer</span>
+          <legend>{t('Token')}</legend>
+          <label><span class="lbl">{t('Issuer')}</span>
             <span class="field"><select bind:value={issuer}>{#each p.base.issuers as is (is.name)}<option value={is.name}>{is.name}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span>
           </label>
-          <span class="lbl">Claims <span class="dim">(concrete values, as in the token)</span></span>
+          <span class="lbl">{t('Claims')} <span class="dim">{t('(concrete values, as in the token)')}</span></span>
           {#each claims as c, i (i)}
             <div class="claim">
-              <input class="in mono" aria-label="Claim name" placeholder="claim" bind:value={c.key} />
-              <ChipsInput bind:values={c.values} label="Values of {c.key}" placeholder="value, Enter to add" />
-              <button class="btn quiet icon" type="button" aria-label="Remove claim" onclick={() => (claims = claims.filter((_, k) => k !== i))}><Icon name="x" size={12} /></button>
+              <input class="in mono" aria-label={t('Claim name')} placeholder={t('claim')} bind:value={c.key} />
+              <ChipsInput bind:values={c.values} label={t('Values of {claim}', { claim: c.key })} placeholder={t('value, Enter to add')} />
+              <button class="btn quiet icon" type="button" aria-label={t('Remove claim')} onclick={() => (claims = claims.filter((_, k) => k !== i))}><Icon name="x" size={12} /></button>
             </div>
           {/each}
-          <button class="link" type="button" onclick={() => (claims = [...claims, { key: '', values: [] }])}><Icon name="plus" size={12} /> claim</button>
+          <button class="link" type="button" onclick={() => (claims = [...claims, { key: '', values: [] }])}><Icon name="plus" size={12} /> {t('claim')}</button>
         </fieldset>
 
         <fieldset>
-          <legend>Request</legend>
+          <legend>{t('Request')}</legend>
           <div class="grid">
-            <label><span class="lbl">Action</span><span class="field"><select bind:value={action}>{#each ACTIONS as a (a)}<option value={a}>{a}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
-            <label><span class="lbl">Zone</span><span class="field"><select bind:value={zone}>{#each p.base.zones as z (z)}<option value={z}>{z}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
-            <label><span class="lbl">Host <span class="dim">(@ for apex)</span></span><input class="in mono" bind:value={host} placeholder="www" /></label>
-            <label><span class="lbl">Type</span><span class="field"><select bind:value={type}>{#each TYPES as t (t)}<option value={t}>{t || 'any'}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
+            <label><span class="lbl">{t('Action')}</span><span class="field"><select bind:value={action}>{#each ACTIONS as a (a)}<option value={a}>{a}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
+            <label><span class="lbl">{t('Zone')}</span><span class="field"><select bind:value={zone}>{#each p.base.zones as z (z)}<option value={z}>{z}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
+            <label><span class="lbl">{t('Host')} <span class="dim">{t('(@ for apex)')}</span></span><input class="in mono" bind:value={host} placeholder="www" /></label>
+            <label><span class="lbl">{t('Type')}</span><span class="field"><select bind:value={type}>{#each TYPES as ty (ty)}<option value={ty}>{ty || t('any')}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span></label>
           </div>
-          <label><span class="lbl">Evaluate against</span>
+          <label><span class="lbl">{t('Evaluate against')}</span>
             <span class="field"><select bind:value={revisionId}>
-              <option value="">Active policy{p.active ? ` (${p.active.id})` : ''}</option>
+              <option value="">{t('Active policy')}{p.active ? ` (${p.active.id})` : ''}</option>
               {#each candidates as r (r.id)}<option value={r.id}>{r.id} · {r.status} · {r.comment?.slice(0, 40) ?? ''}</option>{/each}
             </select><span class="chev"><Icon name="chevron" size={12} /></span></span>
           </label>
         </fieldset>
 
-        <button class="btn primary" type="submit" disabled={busy || !issuer || !zone}><Icon name="flask" size={14} />{busy ? 'Evaluating…' : 'Explain decision'}</button>
+        <button class="btn primary" type="submit" disabled={busy || !issuer || !zone}><Icon name="flask" size={14} />{busy ? t('Evaluating…') : t('Explain decision')}</button>
         {#if error}<p class="fail">{error}</p>{/if}
       </form>
 
@@ -119,30 +121,30 @@
             <div class="vhead">
               <span class="mark">{#if result.allowed}<Seal status="managed" size={30} />{:else}<Seal status="tainted" size={30} />{/if}</span>
               <div>
-                <p class="v">{result.allowed ? 'Allowed' : 'Refused'}</p>
-                <p class="asked mono">{asked}{revisionId ? ` · with ${revisionId}` : ''}</p>
+                <p class="v">{result.allowed ? t('Allowed') : t('Refused')}</p>
+                <p class="asked mono">{asked}{revisionId ? ' · ' + t('with {revision}', { revision: revisionId }) : ''}</p>
               </div>
             </div>
             {#if result.allowed && result.matched}
-              <div class="why"><span class="lbl">Granted by</span><span class="mono">{result.matched}</span>{#if result.layer}<LayerTag layer={result.layer} />{/if}</div>
-              {#if result.folder}<div class="why"><span class="lbl">Through the folder</span><span class="mono">{result.folder}</span><span class="dim">the zone is in this EuroDNS folder, which the rule selects</span></div>{/if}
+              <div class="why"><span class="lbl">{t('Granted by')}</span><span class="mono">{result.matched}</span>{#if result.layer}<LayerTag layer={result.layer} />{/if}</div>
+              {#if result.folder}<div class="why"><span class="lbl">{t('Through the folder')}</span><span class="mono">{result.folder}</span><span class="dim">{t('the zone is in this EuroDNS folder, which the rule selects')}</span></div>{/if}
             {/if}
             {#if result.denied}
-              <div class="why deny"><span class="lbl">Reason</span><span class="mono">{result.denied}</span>{#if result.layer}<LayerTag layer={result.layer} />{/if}</div>
+              <div class="why deny"><span class="lbl">{t('Reason')}</span><span class="mono">{result.denied}</span>{#if result.layer}<LayerTag layer={result.layer} />{/if}</div>
             {/if}
             <div class="why">
-              <span class="lbl">Groups</span>
-              <span class="chips">{#each result.groups as g (g)}<span class="chip mono">{g}</span>{:else}<span class="dim">none: no group matches this token</span>{/each}</span>
+              <span class="lbl">{t('Groups')}</span>
+              <span class="chips">{#each result.groups as g (g)}<span class="chip mono">{g}</span>{:else}<span class="dim">{t('none: no group matches this token')}</span>{/each}</span>
             </div>
             <div class="why">
-              <span class="lbl">Bindings</span>
-              <span class="chips">{#each result.bindings as b (b)}<span class="chip mono role">{b}</span>{:else}<span class="dim">none</span>{/each}</span>
+              <span class="lbl">{t('Bindings')}</span>
+              <span class="chips">{#each result.bindings as b (b)}<span class="chip mono role">{b}</span>{:else}<span class="dim">{t('none')}</span>{/each}</span>
             </div>
           </article>
         {:else}
           <div class="placeholder">
             <Icon name="flask" size={22} />
-            <p>Describe a token and a request. The gate evaluates them with the same code as live traffic, without calling the DNS provider.</p>
+            <p>{t('Describe a token and a request. The gate evaluates them with the same code as live traffic, without calling the DNS provider.')}</p>
           </div>
         {/if}
       </div>

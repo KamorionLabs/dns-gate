@@ -5,6 +5,7 @@ import type { Me, Permission, RRset } from './types';
 import { hostMatch } from './glob';
 import { ruleCovers } from './folders';
 import { isForward, URLFWD } from './forwards';
+import { t } from './i18n';
 
 export const WRITE = 'dns.record.write';
 /** Writes URL forwards; a rule scopes it by hosts only, its types do not apply. */
@@ -105,7 +106,8 @@ export const blockerText: Record<Blocker, string> = {
   unsupported_type: 'This type of record cannot be edited from the console.',
 };
 
-const no = (why: Blocker, text = blockerText[why]): Verdict => ({ ok: false, why, text });
+// Texts stay English in the maps above; t() translates them when a verdict is made.
+const no = (why: Blocker, text = blockerText[why]): Verdict => ({ ok: false, why, text: t(text) });
 
 /** Whether the user may edit or delete a record set, with the first reason why not. */
 export function canChange(me: Me | null, zone: string, rr: RRset, unmanaged = false): Verdict {
@@ -113,7 +115,7 @@ export function canChange(me: Me | null, zone: string, rr: RRset, unmanaged = fa
   if (rr.read_only) {
     const known = rr.read_only === 'server_managed' || rr.read_only === 'routing_policy' || rr.read_only === 'locked';
     if (known) return no(rr.read_only as Blocker);
-    return no('read_only', readOnlyText[rr.read_only] ?? `The gate does not write this record set (${rr.read_only.replaceAll('_', ' ')}).`);
+    return no('read_only', readOnlyText[rr.read_only] ?? t('The gate does not write this record set ({reason}).', { reason: rr.read_only.replaceAll('_', ' ') }));
   }
   if (rr.protected) return no('protected');
   if (rr.status === 'foreign') return no('foreign');
@@ -125,19 +127,19 @@ export function canChange(me: Me | null, zone: string, rr: RRset, unmanaged = fa
   if (!forward && !EDITABLE_TYPES.includes(rr.type)) return no('unsupported_type');
   if (forward && !rr.forward) return no('read_only', readOnlyText.unsupported_forward);
   if (!me) return no('forbidden');
-  if (rr.owner && !me.teams.includes(rr.owner)) return no('not_owner', `Owned by team ${rr.owner}: only that team can change it.`);
+  if (rr.owner && !me.teams.includes(rr.owner)) return no('not_owner', t('Owned by team {team}: only that team can change it.', { team: rr.owner }));
   if (!rbacAllows(me, zone, rr.host, rr.type)) return forward ? no('forbidden', 'Your roles do not allow changing this URL forward (dns.forward.write).') : no('forbidden');
   return { ok: true };
 }
 
 /** A short label for a read-only record set, shown in the table. */
 export function readOnlyLabel(rr: RRset): string | null {
-  if (rr.read_only === 'server_managed') return 'Provider';
-  if (rr.read_only === 'routing_policy') return 'Routing policy';
-  if (rr.read_only === 'locked') return 'Locked';
-  if (rr.read_only === 'unsupported_forward') return 'Unsupported';
-  if (rr.read_only === 'duplicate_forward') return 'Duplicate';
-  if (rr.read_only === 'forward_record') return 'Forward entry';
-  if (rr.read_only) return 'Read-only';
+  if (rr.read_only === 'server_managed') return t('Provider');
+  if (rr.read_only === 'routing_policy') return t('Routing policy');
+  if (rr.read_only === 'locked') return t('Locked');
+  if (rr.read_only === 'unsupported_forward') return t('Unsupported');
+  if (rr.read_only === 'duplicate_forward') return t('Duplicate');
+  if (rr.read_only === 'forward_record') return t('Forward entry');
+  if (rr.read_only) return t('Read-only');
   return null;
 }

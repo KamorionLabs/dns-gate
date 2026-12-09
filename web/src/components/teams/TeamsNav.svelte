@@ -2,6 +2,7 @@
   import { teamsHref, transfersHref } from '../../lib/router.svelte';
   import { inbox } from '../../lib/inbox.svelte';
   import Icon from '../Icon.svelte';
+  import { t } from '../../lib/i18n';
   let { active }: { active: 'teams' | 'transfers' } = $props();
 
   $effect(() => {
@@ -10,10 +11,10 @@
   });
 </script>
 
-<nav class="tnav" aria-label="Teams">
-  <a href={teamsHref()} aria-current={active === 'teams' ? 'page' : undefined}><Icon name="team" size={14} />Teams</a>
-  <a href={transfersHref()} aria-current={active === 'transfers' ? 'page' : undefined} title="Ownership transfers between teams">
-    <Icon name="transfer" size={14} />Transfers{#if inbox.count}<span class="count num" title="{inbox.count} waiting for your decision">{inbox.count}</span>{/if}
+<nav class="tnav" aria-label={t('Teams')}>
+  <a href={teamsHref()} aria-current={active === 'teams' ? 'page' : undefined}><Icon name="team" size={14} />{t('Teams')}</a>
+  <a href={transfersHref()} aria-current={active === 'transfers' ? 'page' : undefined} title={t('Ownership transfers between teams')}>
+    <Icon name="transfer" size={14} />{t('Transfers')}{#if inbox.count}<span class="count num" title={t('{n} waiting for your decision', { n: inbox.count })}>{inbox.count}</span>{/if}
   </a>
 </nav>
 

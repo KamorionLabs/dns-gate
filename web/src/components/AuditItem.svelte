@@ -8,6 +8,7 @@
   import ChangeDiff from './ChangeDiff.svelte';
   import CopyText from './CopyText.svelte';
   import RelTime from './RelTime.svelte';
+  import { t } from '../lib/i18n';
 
   let { entry, compact = false }: { entry: AuditEntry; compact?: boolean } = $props();
   const applied = $derived(entry.decision === 'allow');
@@ -25,7 +26,7 @@
       <span class="what">
         {actionLabel(entry.action)}
         {#if entry.zone && !compact}
-          <span class="on">on</span> <a class="zone mono" href={zoneHref(entry.zone)}>{entry.zone}</a>
+          <span class="on">{t('on')}</span> <a class="zone mono" href={zoneHref(entry.zone)}>{entry.zone}</a>
         {/if}
       </span>
       <span class="decision {entry.decision}">{decisionLabel[entry.decision]}</span>
@@ -44,14 +45,14 @@
     {/if}
 
     <footer>
-      {#if entry.teams?.length && !compact}<span class="teams">as {entry.teams.join(', ')}</span>{/if}
+      {#if entry.teams?.length && !compact}<span class="teams">{t('as {teams}', { teams: entry.teams.join(', ') })}</span>{/if}
       <details class="ids">
-        <summary>Details</summary>
+        <summary>{t('Details')}</summary>
         <dl>
-          <dt>Identity</dt><dd><CopyText text={entry.actor.subject} label="subject" /></dd>
-          <dt>Request</dt><dd><CopyText text={entry.request_id} label="request id" /></dd>
-          {#if entry.snapshot_id}<dt>Snapshot before</dt><dd><CopyText text={entry.snapshot_id} label="provider snapshot id" /></dd>{/if}
-          {#if entry.action !== actionLabel(entry.action)}<dt>Action</dt><dd class="mono">{entry.action}</dd>{/if}
+          <dt>{t('Identity')}</dt><dd><CopyText text={entry.actor.subject} label={t('subject')} /></dd>
+          <dt>{t('Request')}</dt><dd><CopyText text={entry.request_id} label={t('request id')} /></dd>
+          {#if entry.snapshot_id}<dt>{t('Snapshot before')}</dt><dd><CopyText text={entry.snapshot_id} label={t('provider snapshot id')} /></dd>{/if}
+          {#if entry.action !== actionLabel(entry.action)}<dt>{t('Action')}</dt><dd class="mono">{entry.action}</dd>{/if}
         </dl>
       </details>
     </footer>

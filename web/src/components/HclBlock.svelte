@@ -1,6 +1,7 @@
 <script lang="ts">
   import { downloadText } from '../lib/adoptDraft';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     hcl,
@@ -24,8 +25,8 @@
 <div class="hcl">
   <div class="bar">
     <span class="mono name">{filename}</span>
-    <button class="btn quiet" type="button" onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? 'Copied' : 'Copy'}</button>
-    {#if download}<button class="btn quiet" type="button" onclick={() => downloadText(filename, hcl)}><Icon name="download" size={14} />Download</button>{/if}
+    <button class="btn quiet" type="button" onclick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? t('Copied') : t('Copy')}</button>
+    {#if download}<button class="btn quiet" type="button" onclick={() => downloadText(filename, hcl)}><Icon name="download" size={14} />{t('Download')}</button>{/if}
   </div>
   <pre class="mono" class:wrap>{hcl}</pre>
 </div>

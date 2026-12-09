@@ -7,28 +7,29 @@
   import RelTime from '../RelTime.svelte';
   import Icon from '../Icon.svelte';
   import TransferBadge from './TransferBadge.svelte';
+  import { t as tr } from '../../lib/i18n';
 
   // One transfer request in a list: what moves, from and to which team, who asked, and what happens next.
   let { t, me }: { t: Transfer; me: Me | null } = $props();
   const n = $derived(t.rrsets.length);
-  const what = $derived(t.kind === 'rename' ? 'Rename: every record set, every zone' : `${n} record set${n === 1 ? '' : 's'} in ${t.zone}`);
+  const what = $derived(t.kind === 'rename' ? tr('Rename: every record set, every zone') : tr(n === 1 ? '{n} record set in {zone}' : '{n} record sets in {zone}', { n, zone: String(t.zone) }));
 </script>
 
 <li class={t.status} class:todo={t.can_decide}>
-  <a class="cover" href={transferHref(t.id)} aria-label="Open transfer {t.id}"></a>
+  <a class="cover" href={transferHref(t.id)} aria-label={tr('Open transfer {id}', { id: t.id })}></a>
   <div class="line">
     <span class="teams mono"><span>{t.from_team}</span><Icon name="arrow" size={12} /><span>{t.to_team}</span></span>
     <TransferBadge status={t.status} />
-    {#if t.self_approved}<span class="self" title="Approved by the person who asked for it: the gate does not require a second approver">Self-approved</span>{/if}
+    {#if t.self_approved}<span class="self" title={tr('Approved by the person who asked for it: the gate does not require a second approver')}>{tr('Self-approved')}</span>{/if}
     <span class="what">{what}</span>
   </div>
   {#if t.comment}<p class="comment">{t.comment}</p>{/if}
   <div class="meta">
-    <ActorChip actor={t.requester} quiet /> asked <RelTime iso={t.created_at} />
-    {#if t.decided_by}· <ActorChip actor={t.decided_by} quiet /> {t.status === 'rejected' ? 'rejected' : 'decided'} <RelTime iso={t.decided_at} />{/if}
-    {#if t.status === 'proposed'}· expires <RelTime iso={t.expires_at} />{/if}
+    <ActorChip actor={t.requester} quiet /> {tr('asked')} <RelTime iso={t.created_at} />
+    {#if t.decided_by}· <ActorChip actor={t.decided_by} quiet /> {t.status === 'rejected' ? tr('rejected') : tr('decided')} <RelTime iso={t.decided_at} />{/if}
+    {#if t.status === 'proposed'}· {tr('expires')} <RelTime iso={t.expires_at} />{/if}
     {#if t.status === 'failed' && t.error}· <span class="err">{t.error}</span>{/if}
-    {#if t.status === 'applying' && t.error}· <span class="retry">retrying: {t.error}</span>{/if}
+    {#if t.status === 'applying' && t.error}· <span class="retry">{tr('retrying: {error}', { error: t.error })}</span>{/if}
   </div>
   {#if t.status === 'proposed' || t.status === 'applying'}<p class="rule" class:you={t.can_decide}>{decisionRule(t, me, inbox.secondApprover)}</p>{/if}
 </li>
