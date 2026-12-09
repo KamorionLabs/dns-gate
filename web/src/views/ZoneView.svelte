@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rememberZone } from '../lib/look.svelte';
   import { untrack } from 'svelte';
   import { api, onBeforeReauth } from '../lib/api';
   import type { AdoptResult, HTTPSRedirect, Me, RRset, RRsetRef, Status, Tombstone, Transfer, ZoneInventory } from '../lib/types';
@@ -38,6 +39,7 @@
   import { t, num } from '../lib/i18n';
 
   let { zone }: { zone: string } = $props();
+  $effect(() => rememberZone(zone));
 
   let inv = $state<ZoneInventory | null>(null);
   let error = $state<string | null>(null);

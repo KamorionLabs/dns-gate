@@ -10,6 +10,7 @@
   import Icon from './Icon.svelte';
   import Seal from './Seal.svelte';
   import { t } from '../lib/i18n';
+  import { look } from '../lib/look.svelte';
 
   let { me }: { me: Me | null } = $props();
   let theme = $state<Theme>(initialTheme());
@@ -51,9 +52,9 @@
 <svelte:window onclick={closeOnOutside} onkeydown={(e) => e.key === 'Escape' && (open = false)} />
 
 <header class="bar">
-  <div class="inner">
+  <div class="inner" class:wide={look.brand === 'kamorion'}>
     <a class="mark" href={href('/')}>
-      {#if me?.ui?.theme === 'kamorion'}
+      {#if look.brand === 'kamorion'}
         <img class="logo" src="{import.meta.env.BASE_URL}kamorion-logo.png" alt="" width="22" height="22" />
         <span class="brand">DNS Kamorion</span>
       {:else}
@@ -63,7 +64,7 @@
     </a>
     {#if me?.ui?.instance_name}<span class="instance">{t('{name} instance', { name: me.ui.instance_name })}</span>{/if}
 
-    <nav aria-label={t('Sections')}>
+    <nav aria-label={t('Sections')} class:sided={look.brand === 'kamorion'}>
       <a href={href('/')} aria-current={section === 'zones' ? 'page' : undefined}>{t('Zones')}</a>
       <a href={href('/journal')} aria-current={section === 'journal' ? 'page' : undefined}>{t('Journal')}</a>
       <a href={teamsHref()} aria-current={section === 'teams' ? 'page' : undefined} title={inbox.count ? t(inbox.count === 1 ? '{n} transfer waiting for your decision' : '{n} transfers waiting for your decision', { n: inbox.count }) : undefined}>
@@ -181,6 +182,18 @@
     border-radius: 999px;
     padding: 3px 10px;
     white-space: nowrap;
+  }
+  /* Kamorion: the sidebar holds the sections on wide screens. */
+  .inner.wide {
+    max-width: none;
+  }
+  @media (min-width: 901px) {
+    nav.sided {
+      display: none;
+    }
+    .inner.wide .tools {
+      margin-left: auto;
+    }
   }
   nav {
     display: flex;

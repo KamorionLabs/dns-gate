@@ -2,7 +2,8 @@
   type Name =
     | 'search' | 'sun' | 'moon' | 'logout' | 'copy' | 'check' | 'lock' | 'clock' | 'x' | 'chevron'
     | 'arrow' | 'human' | 'pipeline' | 'key' | 'gate' | 'alert' | 'history' | 'filter'
-    | 'plus' | 'trash' | 'shield' | 'flask' | 'doc' | 'undo' | 'download' | 'team' | 'transfer' | 'folder';
+    | 'plus' | 'trash' | 'shield' | 'flask' | 'doc' | 'undo' | 'download' | 'team' | 'transfer' | 'folder'
+    | 'grid' | 'list' | 'dots' | 'info';
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -18,7 +19,15 @@
   aria-hidden="true"
   class="icon"
 >
-  {#if name === 'search'}
+  {#if name === 'grid'}
+    <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" /><rect x="9" y="9" width="4.5" height="4.5" rx="1" />
+  {:else if name === 'list'}
+    <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />
+  {:else if name === 'dots'}
+    <circle cx="3.5" cy="8" r="0.6" fill="currentColor" /><circle cx="8" cy="8" r="0.6" fill="currentColor" /><circle cx="12.5" cy="8" r="0.6" fill="currentColor" />
+  {:else if name === 'info'}
+    <circle cx="8" cy="8" r="6" /><path d="M8 7.25v3.75M8 5h.01" />
+  {:else if name === 'search'}
     <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" />
   {:else if name === 'sun'}
     <circle cx="8" cy="8" r="3" /><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" />

@@ -14,6 +14,8 @@
   import { providerLabel } from '../lib/labels';
   import { folderLabel, folderOptions, inFolder } from '../lib/folders';
   import { t, num } from '../lib/i18n';
+  import { look } from '../lib/look.svelte';
+  import KamorionHome from '../components/KamorionHome.svelte';
 
   let all = $state<ZoneSummary[] | null>(null);
   let error = $state<string | null>(null);
@@ -110,6 +112,9 @@
     q && folderSel ? t('“{q}” in folder {folder}', { q, folder: folderSel }) : q ? `“${q}”` : folderSel ? t('folder {folder}', { folder: folderSel }) : '';
 </script>
 
+{#if look.brand === 'kamorion' && all && !q && filter === 'all' && !folderSel}
+<KamorionHome zones={all} {me} />
+{:else}
 <header class="head">
   <h1>{t('Zones')}</h1>
   {#if all}
@@ -287,6 +292,8 @@
       </section>
     {/if}
   {/if}
+{/if}
+
 {/if}
 
 <style>

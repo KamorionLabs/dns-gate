@@ -18,7 +18,8 @@
   import TransfersView from './views/TransfersView.svelte';
   import TransferView from './views/TransferView.svelte';
 
-  import { applyBrand } from './lib/theme';
+  import Sidebar from './components/Sidebar.svelte';
+  import { look, setBrand } from './lib/look.svelte';
   import { locale, setLocale } from './lib/i18n';
 
   let me = $state<Me | null>(null);
@@ -29,7 +30,7 @@
       .me()
       .then((m) => {
         if (m.ui) {
-          applyBrand(m.ui.theme);
+          setBrand(m.ui.theme);
           setLocale(m.ui.locale);
           lang = locale();
         }
@@ -42,6 +43,8 @@
 {#key lang}
 <Header {me} />
 
+<div class="shell" class:side={look.brand === 'kamorion'}>
+{#if look.brand === 'kamorion'}<Sidebar />{/if}
 <main>
   {#if router.route.name === 'zone'}
     {#key router.route.zone}<ZoneView zone={router.route.zone} />{/key}
@@ -68,6 +71,7 @@
     <ZonesView />
   {/if}
 </main>
+</div>
 
 <Footer />
 {/key}
@@ -78,6 +82,16 @@
     display: flex;
     flex-direction: column;
   }
+  .shell {
+    flex: 1;
+    display: flex;
+  }
+  /* Kamorion: a navigation column on the left, the page beside it. */
+  .shell.side main {
+    max-width: none;
+    min-width: 0;
+    padding: var(--s8) var(--s10) var(--s10);
+  }
   main {
     flex: 1;
     width: 100%;
@@ -86,7 +100,8 @@
     padding: var(--s8) var(--s6) var(--s10);
   }
   @media (max-width: 720px) {
-    main {
+    main,
+    .shell.side main {
       padding: var(--s5) var(--s4) var(--s8);
     }
   }
