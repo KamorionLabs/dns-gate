@@ -21,4 +21,8 @@ export const common: Record<string, string> = {
   'Nothing yet: ask a policy administrator for a role.': "Rien pour l'instant : demandez un rôle à un administrateur des droits.",
   'Connect your tools': 'Connecter vos outils',
   'Sign out': 'Se déconnecter',
+  'Signing in…': 'Connexion…',
+  'The console could not identify you': "La console n'a pas pu vous identifier",
+  'The gate did not answer': "La passerelle n'a pas répondu",
+  'Try again': 'Réessayer',
 };

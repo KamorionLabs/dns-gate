@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api } from './lib/api';
+  import { api, ApiError } from './lib/api';
   import type { Me } from './lib/types';
   import { router } from './lib/router.svelte';
   import Header from './components/Header.svelte';
@@ -19,12 +19,19 @@
   import TransferView from './views/TransferView.svelte';
 
   import { applyBrand } from './lib/theme';
-  import { locale, setLocale } from './lib/i18n';
+  import { locale, setLocale, t } from './lib/i18n';
 
+  // Nothing of the console is drawn before the gate has confirmed who is
+  // signed in: without a session the 401 sends the browser to the sign-in
+  // page, and the header, navigation and views (with their own API calls)
+  // must not show meanwhile.
   let me = $state<Me | null>(null);
+  let failure = $state<string | null>(null);
   // Bumped when /me brings another language: texts are rendered again in it.
   let lang = $state(locale());
-  $effect(() => {
+
+  function identify() {
+    failure = null;
     api
       .me()
       .then((m) => {
@@ -35,10 +42,27 @@
         }
         me = m;
       })
-      .catch(() => (me = null));
-  });
+      .catch((e: Error) => {
+        // 401: the request layer is already redirecting to sign-in.
+        if (!(e instanceof ApiError && e.status === 401)) failure = e.message || t('The gate did not answer');
+      });
+  }
+  $effect(identify);
 </script>
 
+{#if !me}
+  <div class="gate" aria-live="polite">
+    {#if failure}
+      <div class="empty">
+        <strong>{t('The console could not identify you')}</strong>
+        {failure}
+        <p><button class="btn" type="button" onclick={identify}>{t('Try again')}</button></p>
+      </div>
+    {:else}
+      <p class="signing">{t('Signing in…')}</p>
+    {/if}
+  </div>
+{:else}
 {#key lang}
 <Header {me} />
 
@@ -71,8 +95,32 @@
 
 <Footer />
 {/key}
+{/if}
 
 <style>
+  .gate {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: var(--s8) var(--s6);
+  }
+  /* Shown only when identifying takes a while (a cold start, a slow
+     identity provider); a quick redirect to sign-in leaves the page blank. */
+  .signing {
+    color: var(--ink-3);
+    opacity: 0;
+    animation: appear 0.2s ease-out 0.8s forwards;
+  }
+  @keyframes appear {
+    to {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .signing {
+      animation-duration: 0s;
+    }
+  }
   :global(#app) {
     min-height: 100vh;
     display: flex;
