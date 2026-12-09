@@ -35,6 +35,7 @@
   import { keysAfter, rebase, stage, stagedFor, stagedKey, unstage, valuesOf, type StagedChange } from '../lib/staging';
   import { saveStaged, takeStaged } from '../lib/stagedDraft';
   import { providerLabel } from '../lib/labels';
+  import { t, num } from '../lib/i18n';
 
   let { zone }: { zone: string } = $props();
 
@@ -114,7 +115,7 @@
     !adoptForbidden &&
       (!me?.permissions || me.permissions.some((p) => p.actions.includes('dns.record.adopt') && ruleCovers(p, zone))),
   );
-  const adoptWhyNot = 'Adopting needs the dns.record.adopt permission on this zone. Ask a policy administrator.';
+  const adoptWhyNot = t('Adopting needs the dns.record.adopt permission on this zone. Ask a policy administrator.');
 
   // A plan or apply may ask for a fresh sign-in: the staged changes come back after it.
   $effect(() => onBeforeReauth(() => saveStaged(zone, staged)));
@@ -288,16 +289,16 @@
 
   const tabs = $derived(
     [
-      { key: 'all' as const, label: 'All', n: rrsets.length, always: true },
-      { key: 'attention' as const, label: 'Needs attention', n: attentionCount, always: false },
+      { key: 'all' as const, label: t('All'), n: rrsets.length, always: true },
+      { key: 'attention' as const, label: t('Needs attention'), n: attentionCount, always: false },
       { key: 'managed' as const, label: statusLabel.managed, n: counts.managed ?? 0, always: true },
       { key: 'tainted' as const, label: statusLabel.tainted, n: counts.tainted ?? 0, always: false },
       { key: 'pending' as const, label: statusLabel.pending, n: counts.pending ?? 0, always: false },
       { key: 'foreign' as const, label: statusLabel.foreign, n: counts.foreign ?? 0, always: true },
-    ].filter((t) => t.always || t.n > 0 || statusF === t.key),
+    ].filter((tab) => tab.always || tab.n > 0 || statusF === tab.key),
   );
   const tabHelp: Partial<Record<StatusKey, string>> = {
-    attention: 'Drifted, missing or pending record sets',
+    attention: t('Drifted, missing or pending record sets'),
     managed: statusHelp.managed,
     tainted: statusHelp.tainted,
     pending: statusHelp.pending,
@@ -370,7 +371,7 @@
   const stop = (e: Event) => e.stopPropagation();
 </script>
 
-<nav class="crumbs" aria-label="Breadcrumb"><a href={href('/')}>Zones</a><span aria-hidden="true">/</span></nav>
+<nav class="crumbs" aria-label={t('Breadcrumb')}><a href={href('/')}>{t('Zones')}</a><span aria-hidden="true">/</span></nav>
 
 <header class="head">
   <div class="title">
@@ -378,31 +379,31 @@
     <p class="meta">
       {#if provider}<ProviderBadge {provider} />{/if}
       {#if inv}
-        <span class="num">{rrsets.length.toLocaleString('en')}</span> record sets{#if forwardSets.length}{' '}· <span class="num">{forwardSets.length.toLocaleString('en')}</span> URL forward{forwardSets.length === 1 ? '' : 's'}{/if} · synced <RelTime iso={inv.last_synced_at} /> ·
-        <a href={journalHref({ zone })}>journal</a>
-      {:else if !error}loading…{/if}
+        <span class="num">{num(rrsets.length)}</span> {t('record sets')}{#if forwardSets.length}{' '}· <span class="num">{num(forwardSets.length)}</span> {t(forwardSets.length === 1 ? 'URL forward' : 'URL forwards')}{/if} · {t('synced')} <RelTime iso={inv.last_synced_at} /> ·
+        <a href={journalHref({ zone })}>{t('journal')}</a>
+      {:else if !error}{t('loading…')}{/if}
     </p>
   </div>
   {#if inv && !unmanaged}
     <div class="summary">
       <span class="split">{managedSplit({ managed: counts.managed ?? 0, foreign: counts.foreign ?? 0 })}</span>
-      {#if counts.tainted}<button class="chip wax" type="button" title={statusHelp.tainted} onclick={() => setFilter({ status: 'tainted' })}><Seal status="tainted" size={12} />{counts.tainted} drifted</button>{/if}
-      {#if counts.pending}<button class="chip brass" type="button" title={statusHelp.pending} onclick={() => setFilter({ status: 'pending' })}><Seal status="pending" size={12} />{counts.pending} pending</button>{/if}
+      {#if counts.tainted}<button class="chip wax" type="button" title={statusHelp.tainted} onclick={() => setFilter({ status: 'tainted' })}><Seal status="tainted" size={12} />{(counts.tainted === 1 ? t('1 drifted') : t('{n} drifted', { n: counts.tainted }))}</button>{/if}
+      {#if counts.pending}<button class="chip brass" type="button" title={statusHelp.pending} onclick={() => setFilter({ status: 'pending' })}><Seal status="pending" size={12} />{t('{n} pending', { n: counts.pending })}</button>{/if}
     </div>
   {/if}
 </header>
 
 {#if unmanaged}
-  <aside class="unmanaged" aria-label="Zone not managed">
+  <aside class="unmanaged" aria-label={t('Zone not managed')}>
     <div class="utext">
-      <h2><Icon name="lock" size={14} /> Not managed by the gate</h2>
-      <p>This zone was found at {provider ? providerLabel(provider) : 'the DNS provider'} and is shown read-only: the gate writes nothing here, and changes, adoption and Terraform export are unavailable until the zone is managed.</p>
+      <h2><Icon name="lock" size={14} /> {t('Not managed by the gate')}</h2>
+      <p>{t('This zone was found at {provider} and is shown read-only: the gate writes nothing here, and changes, adoption and Terraform export are unavailable until the zone is managed.', { provider: provider ? providerLabel(provider) : t('the DNS provider') })}</p>
     </div>
     <ManageZone {zone} {me} />
   </aside>
 {:else if inv && !forbidden(policyState.error)}
   <details class="access" bind:open={accessOpen}>
-    <summary>Who can do what in this zone</summary>
+    <summary>{t('Who can do what in this zone')}</summary>
     {#if policyState.error}
       <p class="dim">{policyState.error.message}</p>
     {:else if access}
@@ -414,52 +415,52 @@
 {/if}
 
 {#if error}
-  <div class="empty"><strong>This zone could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('This zone could not be loaded')}</strong>{error}</div>
 {:else}
   <div class="filters">
-    <div class="tabs" role="radiogroup" aria-label="Filter by status">
-      {#each tabs as t (t.key)}
+    <div class="tabs" role="radiogroup" aria-label={t('Filter by status')}>
+      {#each tabs as tab (tab.key)}
         <button
           role="radio"
           type="button"
-          aria-checked={statusF === t.key}
-          title={tabHelp[t.key]}
-          class="tab {t.key}"
-          onclick={() => setFilter({ status: t.key })}
+          aria-checked={statusF === tab.key}
+          title={tabHelp[tab.key]}
+          class="tab {tab.key}"
+          onclick={() => setFilter({ status: tab.key })}
         >
-          {#if t.key !== 'all' && t.key !== 'attention'}<Seal status={t.key} size={12} />{/if}
-          {t.label}
-          <span class="count num">{inv ? t.n.toLocaleString('en') : '…'}</span>
+          {#if tab.key !== 'all' && tab.key !== 'attention'}<Seal status={tab.key} size={12} />{/if}
+          {tab.label}
+          <span class="count num">{inv ? num(tab.n) : '…'}</span>
         </button>
       {/each}
     </div>
     <div class="right">
       {#if canAdd}
-        <button class="btn primary" type="button" onclick={openForm}><Icon name="plus" size={14} />Add record</button>
+        <button class="btn primary" type="button" onclick={openForm}><Icon name="plus" size={14} />{t('Add record')}</button>
       {/if}
       <label class="field search">
         <Icon name="search" size={14} />
-        <span class="sr-only">Search records</span>
+        <span class="sr-only">{t('Search records')}</span>
         <input
           type="search"
-          placeholder="Host, value, owner, actor…"
+          placeholder={t('Host, value, owner, actor…')}
           value={q}
           oninput={(e) => setFilter({ q: e.currentTarget.value || undefined })}
         />
       </label>
       <label class="field">
-        <span class="sr-only">Type</span>
+        <span class="sr-only">{t('Type')}</span>
         <select value={typeF} onchange={(e) => setFilter({ type: e.currentTarget.value || undefined })}>
-          <option value="">All types</option>
-          {#each types as t (t)}<option value={t}>{t}</option>{/each}
+          <option value="">{t('All types')}</option>
+          {#each types as ty (ty)}<option value={ty}>{ty}</option>{/each}
         </select>
         <span class="chev"><Icon name="chevron" size={12} /></span>
       </label>
       {#if owners.length}
         <label class="field">
-          <span class="sr-only">Owner team</span>
+          <span class="sr-only">{t('Owner team')}</span>
           <select value={ownerF} onchange={(e) => setFilter({ owner: e.currentTarget.value || undefined })}>
-            <option value="">All owners</option>
+            <option value="">{t('All owners')}</option>
             {#each owners as o (o)}<option value={o}>{o}</option>{/each}
           </select>
           <span class="chev"><Icon name="chevron" size={12} /></span>
@@ -472,7 +473,7 @@
           type="button"
           aria-pressed={selecting}
           aria-disabled={!adoptAllowed}
-          title={adoptAllowed ? 'Select record sets that are not managed and adopt them' : adoptWhyNot}
+          title={adoptAllowed ? t('Select record sets that are not managed and adopt them') : adoptWhyNot}
           onclick={() => {
             if (!adoptAllowed) return;
             stopTransfer();
@@ -480,7 +481,7 @@
             if (!selecting) picked = [];
           }}
         >
-          <Seal status="managed" size={13} />{selecting ? 'Selecting…' : 'Adopt…'}
+          <Seal status="managed" size={13} />{selecting ? t('Selecting…') : t('Adopt…')}
         </button>
       {/if}
       {#if inv && !unmanaged && managedAll + tombstones.length > 0 && transferGate.ok}
@@ -489,7 +490,7 @@
           class:on={transferring}
           type="button"
           aria-pressed={transferring}
-          title="Select record sets of one team and ask for their transfer to another team"
+          title={t('Select record sets of one team and ask for their transfer to another team')}
           onclick={() => {
             if (transferring) stopTransfer();
             else {
@@ -499,10 +500,10 @@
             }
           }}
         >
-          <Icon name="transfer" size={14} />{transferring ? 'Selecting…' : 'Transfer…'}
+          <Icon name="transfer" size={14} />{transferring ? t('Selecting…') : t('Transfer…')}
         </button>
       {/if}
-      {#if inv && !unmanaged}<button class="btn" type="button" onclick={() => (tfOpen = true)}><Icon name="download" size={14} />Export Terraform</button>{/if}
+      {#if inv && !unmanaged}<button class="btn" type="button" onclick={() => (tfOpen = true)}><Icon name="download" size={14} />{t('Export Terraform')}</button>{/if}
     </div>
   </div>
 
@@ -513,14 +514,15 @@
     <p class="note sent" role="status">
       <Icon name="transfer" size={12} />
       {#if sentTransfer.status === 'applied'}
-        {sentTransfer.moved ?? sentTransfer.rrsets.length} record set{(sentTransfer.moved ?? sentTransfer.rrsets.length) === 1 ? '' : 's'} transferred from team {sentTransfer.from_team} to {sentTransfer.to_team}{sentTransfer.self_approved ? ' (self-approved)' : ''}.
+        {@const moved = sentTransfer.moved ?? sentTransfer.rrsets.length}
+        {t(moved === 1 ? '{n} record set transferred from team {from} to {to}{self}.' : '{n} record sets transferred from team {from} to {to}{self}.', { n: moved, from: sentTransfer.from_team, to: sentTransfer.to_team, self: sentTransfer.self_approved ? ' ' + t('(self-approved)') : '' })}
       {:else if sentTransfer.status === 'applying'}
-        Transfer from team {sentTransfer.from_team} to {sentTransfer.to_team} approved: the gate applies it as soon as the zone is free.
+        {t('Transfer from team {from} to {to} approved: the gate applies it as soon as the zone is free.', { from: sentTransfer.from_team, to: sentTransfer.to_team })}
       {:else}
-        Transfer of {sentTransfer.rrsets.length} record set{sentTransfer.rrsets.length === 1 ? '' : 's'} from team {sentTransfer.from_team} to {sentTransfer.to_team} requested: nothing moves until it is approved.
+        {t(sentTransfer.rrsets.length === 1 ? 'Transfer of {n} record set from team {from} to {to} requested: nothing moves until it is approved.' : 'Transfer of {n} record sets from team {from} to {to} requested: nothing moves until it is approved.', { n: sentTransfer.rrsets.length, from: sentTransfer.from_team, to: sentTransfer.to_team })}
       {/if}
-      <a href={transferHref(sentTransfer.id)}>Open the request</a>
-      <button class="btn quiet small" type="button" aria-label="Dismiss" onclick={() => (sentTransfer = null)}><Icon name="x" size={12} /></button>
+      <a href={transferHref(sentTransfer.id)}>{t('Open the request')}</a>
+      <button class="btn quiet small" type="button" aria-label={t('Dismiss')} onclick={() => (sentTransfer = null)}><Icon name="x" size={12} /></button>
     </p>
   {/if}
 
@@ -538,14 +540,14 @@
       </colgroup>
       <thead>
         <tr>
-          <th class="c-seal"><span class="sr-only">Status</span></th>
-          <th>Name</th>
-          <th class="c-type">Type</th>
-          <th>Values</th>
+          <th class="c-seal"><span class="sr-only">{t('Status')}</span></th>
+          <th>{t('Name')}</th>
+          <th class="c-type">{t('Type')}</th>
+          <th>{t('Values')}</th>
           <th class="c-ttl">TTL</th>
-          <th class="c-owner">Owner</th>
-          <th class="c-custody">Last change</th>
-          {#if !unmanaged}<th class="c-act"><span class="sr-only">Actions</span></th>{/if}
+          <th class="c-owner">{t('Owner')}</th>
+          <th class="c-custody">{t('Last change')}</th>
+          {#if !unmanaged}<th class="c-act"><span class="sr-only">{t('Actions')}</span></th>{/if}
         </tr>
       </thead>
       <tbody>
@@ -569,13 +571,13 @@
               tabindex="0"
               onclick={() => open(r)}
               onkeydown={(e) => rowKey(e, r)}
-              aria-label="{fullName(r)} {r.type}, {statusLabel[r.status]}{r.owner ? ', owned by ' + r.owner : ''}"
+              aria-label="{fullName(r)} {r.type}, {statusLabel[r.status]}{r.owner ? ', ' + t('owned by {team}', { team: r.owner }) : ''}"
             >
               <td class="c-seal">
                 {#if selecting && r.status === 'foreign' && !r.protected}
-                  <input type="checkbox" class="pick" checked={picked.includes(k)} onclick={stop} onchange={() => togglePick(r)} aria-label="Select {r.host} {r.type}" />
+                  <input type="checkbox" class="pick" checked={picked.includes(k)} onclick={stop} onchange={() => togglePick(r)} aria-label={t('Select {host} {type}', { host: r.host, type: r.type })} />
                 {:else if transferring && (pickable(r, transferFrom) || tpicked.includes(k))}
-                  <input type="checkbox" class="pick" checked={tpicked.includes(k)} onclick={stop} onchange={() => toggleTransfer(k)} aria-label="Select {r.host} {r.type} for a transfer" />
+                  <input type="checkbox" class="pick" checked={tpicked.includes(k)} onclick={stop} onchange={() => toggleTransfer(k)} aria-label={t('Select {host} {type} for a transfer', { host: r.host, type: r.type })} />
                 {:else}
                   <Seal status={r.status} title={statusLabel[r.status]} />
                 {/if}
@@ -584,11 +586,11 @@
                 <div class="name" title={fullName(r)}>
                   <Host host={r.host} {zone} showZone={false} short />
                   {#if r.protected}
-                    <span class="ico" role="img" aria-label="Protected" title="Protected by the base policy: no role can change it through the gate, even after adoption."><Icon name="lock" size={12} /></span>
+                    <span class="ico" role="img" aria-label={t('Protected')} title={t('Protected by the base policy: no role can change it through the gate, even after adoption.')}><Icon name="lock" size={12} /></span>
                   {/if}
                   {#if roTag}<span class="rotag" title={v.ok ? undefined : v.text}>{roTag}</span>{/if}
-                  {#if r.expires_at}<span class="ephemeral" title="Ephemeral record, removed automatically"><Icon name="clock" size={12} /><RelTime iso={r.expires_at} /></span>{/if}
-                  <button class="copyname" type="button" onclick={(e) => { stop(e); void copyName(r); }} aria-label="Copy {fullName(r)}" title="Copy {fullName(r)}">
+                  {#if r.expires_at}<span class="ephemeral" title={t('Ephemeral record, removed automatically')}><Icon name="clock" size={12} /><RelTime iso={r.expires_at} /></span>{/if}
+                  <button class="copyname" type="button" onclick={(e) => { stop(e); void copyName(r); }} aria-label={t('Copy {name}', { name: fullName(r) })} title={t('Copy {name}', { name: fullName(r) })}>
                     <Icon name={copiedKey === k ? 'check' : 'copy'} size={12} />
                   </button>
                 </div>
@@ -596,15 +598,15 @@
               <td class="c-type"><span class="type mono">{r.type}</span></td>
               <td class="c-values">
                 <ul class="mono" class:open={isOpen} class:alias={!!r.alias}>
-                  {#each isOpen ? vals : vals.slice(0, 1) as val (val)}<li title={r.alias ? `Alias of ${r.alias.target} (hosted zone ${r.alias.hosted_zone_id})` : val}>{shortHashes(val)}</li>{/each}
+                  {#each isOpen ? vals : vals.slice(0, 1) as val (val)}<li title={r.alias ? t('Alias of {target} (hosted zone {id})', { target: r.alias.target, id: r.alias.hosted_zone_id }) : val}>{shortHashes(val)}</li>{/each}
                 </ul>
                 {#if vals.length > 1}
                   <button class="more" type="button" aria-expanded={isOpen} onclick={(e) => { stop(e); toggleValues(r); }}>
-                    {isOpen ? 'Show less' : `+${vals.length - 1} more`}
+                    {isOpen ? t('Show less') : t('+{n} more', { n: vals.length - 1 })}
                   </button>
                 {/if}
                 {#if st}
-                  <span class="stagedtag {st.kind}">{st.kind === 'delete' ? 'Will be deleted' : `Will change to ${(st.values ?? []).length === 1 ? st.values?.[0] : (st.values ?? []).length + ' values'}${st.ttl !== r.ttl ? ` · TTL ${fmtTTL(st.ttl ?? 0)}` : ''}`}</span>
+                  <span class="stagedtag {st.kind}">{st.kind === 'delete' ? t('Will be deleted') : t('Will change to {value}', { value: (st.values ?? []).length === 1 ? (st.values?.[0] ?? '') : t('{n} values', { n: (st.values ?? []).length }) }) + (st.ttl !== r.ttl ? ` · TTL ${fmtTTL(st.ttl ?? 0)}` : '')}</span>
                 {/if}
               </td>
               <td class="c-ttl mono num">{fmtTTL(r.ttl)}</td>
@@ -615,7 +617,7 @@
                 {:else if reservedFor(r)}
                   {@const tb = reservedFor(r)}
                   {#if tb}<a class="team reserved" href={teamHref(tb.team)} onclick={stop} title={owns(r).text}><Icon name="clock" size={11} />{tb.team}</a>{/if}
-                {:else}<span class="ro" aria-label="No owner">—</span>{/if}
+                {:else}<span class="ro" aria-label={t('No owner')}>—</span>{/if}
               </td>
               <td class="c-custody">
                 {#if owned(r) && lastActor(r)}
@@ -625,34 +627,34 @@
                 {:else if owned(r)}
                   <span class="ro">—</span>
                 {:else}
-                  <span class="ro">Not managed by the gate</span>
+                  <span class="ro">{t('Not managed by the gate')}</span>
                 {/if}
               </td>
               {#if !unmanaged}
                 <td class="c-act">
                   {#if st}
-                    <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); undo(k); }} aria-label="Undo the staged change of {r.host} {r.type}"><Icon name="undo" size={13} />Undo</button>
+                    <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); undo(k); }} aria-label={t('Undo the staged change of {host} {type}', { host: r.host, type: r.type })}><Icon name="undo" size={13} />{t('Undo')}</button>
                   {:else if owned(r) && v.ok}
                     <span class="acts">
-                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); edit(r); }} aria-label="Edit {r.host} {r.type}">Edit</button>
-                      <button class="btn quiet small icon act del" type="button" onclick={(e) => { stop(e); remove(r); }} aria-label="Delete {r.host} {r.type}" title="Delete (staged, applied after review)"><Icon name="trash" size={14} /></button>
+                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); edit(r); }} aria-label={t('Edit {host} {type}', { host: r.host, type: r.type })}>{t('Edit')}</button>
+                      <button class="btn quiet small icon act del" type="button" onclick={(e) => { stop(e); remove(r); }} aria-label={t('Delete {host} {type}', { host: r.host, type: r.type })} title={t('Delete (staged, applied after review)')}><Icon name="trash" size={14} /></button>
                     </span>
                   {:else if owned(r)}
                     <span class="acts">
-                      {#if !v.ok}<span class="ico" role="img" aria-label="Read-only: {owns(r).text}" title={owns(r).text}><Icon name="lock" size={12} /></span>{/if}
-                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); open(r); }} aria-label="Details of {r.host} {r.type}">Details</button>
+                      {#if !v.ok}<span class="ico" role="img" aria-label={t('Read-only: {text}', { text: owns(r).text })} title={owns(r).text}><Icon name="lock" size={12} /></span>{/if}
+                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); open(r); }} aria-label={t('Details of {host} {type}', { host: r.host, type: r.type })}>{t('Details')}</button>
                     </span>
                   {:else if adoptAllowed && (r.protected || r.type === 'SOA' || r.read_only)}
-                    {@const why = r.protected ? 'Protected by the base policy: it cannot be adopted.' : 'Managed by the DNS provider: it cannot be adopted.'}
-                    <button class="btn quiet small act" type="button" aria-disabled="true" onclick={stop} title={why} aria-label="Adopt {r.host} {r.type}: not possible. {why}">Adopt</button>
+                    {@const why = r.protected ? t('Protected by the base policy: it cannot be adopted.') : t('Managed by the DNS provider: it cannot be adopted.')}
+                    <button class="btn quiet small act" type="button" aria-disabled="true" onclick={stop} title={why} aria-label={t('Adopt {host} {type}: not possible. {why}', { host: r.host, type: r.type, why })}>{t('Adopt')}</button>
                   {:else if adoptAllowed}
                     <button
                       class="btn quiet small act adopt"
                       type="button"
-                      title="Adopt this record set: the gate manages it for a team"
+                      title={t('Adopt this record set: the gate manages it for a team')}
                       onclick={(e) => { stop(e); adoptOne(r); }}
-                      aria-label="Adopt {r.host} {r.type}"
-                    >Adopt</button>
+                      aria-label={t('Adopt {host} {type}', { host: r.host, type: r.type })}
+                    >{t('Adopt')}</button>
                   {/if}
                 </td>
               {/if}
@@ -661,9 +663,9 @@
             <tr class="none">
               <td colspan="8">
                 <div class="empty">
-                  <strong>No record sets match</strong>
+                  <strong>{t('No record sets match')}</strong>
                   {#if statusF !== 'all' || q || typeF || ownerF}
-                    <button class="btn" type="button" onclick={() => setFilter({ status: 'all', q: undefined, type: undefined, owner: undefined })}>Show the whole zone</button>
+                    <button class="btn" type="button" onclick={() => setFilter({ status: 'all', q: undefined, type: undefined, owner: undefined })}>{t('Show the whole zone')}</button>
                   {/if}
                 </div>
               </td>
@@ -675,11 +677,11 @@
   </div>
 
   {#if inv && shown.length > PAGE}
-    <nav class="pager" aria-label="Pages">
-      <span class="dim"><span class="num">{((page - 1) * PAGE + 1).toLocaleString('en')}–{Math.min(page * PAGE, shown.length).toLocaleString('en')}</span> of <span class="num">{shown.length.toLocaleString('en')}</span></span>
-      <button class="btn" type="button" disabled={page <= 1} onclick={() => goPage(page - 1)}>Previous</button>
-      <span class="num pos">Page {page} of {pages}</span>
-      <button class="btn" type="button" disabled={page >= pages} onclick={() => goPage(page + 1)}>Next</button>
+    <nav class="pager" aria-label={t('Pages')}>
+      <span class="dim"><span class="num">{num((page - 1) * PAGE + 1)}–{num(Math.min(page * PAGE, shown.length))}</span> {t('of')} <span class="num">{num(shown.length)}</span></span>
+      <button class="btn" type="button" disabled={page <= 1} onclick={() => goPage(page - 1)}>{t('Previous')}</button>
+      <span class="num pos">{t('Page {page} of {pages}', { page, pages })}</span>
+      <button class="btn" type="button" disabled={page >= pages} onclick={() => goPage(page + 1)}>{t('Next')}</button>
     </nav>
   {/if}
 
@@ -713,20 +715,20 @@
 
 {#if inv && !unmanaged && tombstones.length}
   <details class="tombs" open={transferring}>
-    <summary>Deleted recently, reserved for their team <span class="count num">{tombstones.length}</span></summary>
-    <p class="dim small">Until a reservation expires, only that team can create or adopt the record set again; another team asks for a transfer of the reservation.</p>
+    <summary>{t('Deleted recently, reserved for their team')} <span class="count num">{tombstones.length}</span></summary>
+    <p class="dim small">{t('Until a reservation expires, only that team can create or adopt the record set again; another team asks for a transfer of the reservation.')}</p>
     <ul>
-      {#each tombstones as t (t.host + '/' + t.type)}
-        {@const k = `${t.host}/${t.type}`}
-        <li class:mine={!!me?.teams.includes(t.team)}>
+      {#each tombstones as tomb (tomb.host + '/' + tomb.type)}
+        {@const k = `${tomb.host}/${tomb.type}`}
+        <li class:mine={!!me?.teams.includes(tomb.team)}>
           {#if transferring}
-            <input type="checkbox" class="pick" checked={tpicked.includes(k)} disabled={!tombPickable(t) && !tpicked.includes(k)} onchange={() => toggleTransfer(k)} aria-label="Select the reservation of {t.host} {t.type} for a transfer" />
+            <input type="checkbox" class="pick" checked={tpicked.includes(k)} disabled={!tombPickable(tomb) && !tpicked.includes(k)} onchange={() => toggleTransfer(k)} aria-label={t('Select the reservation of {host} {type} for a transfer', { host: tomb.host, type: tomb.type })} />
           {/if}
-          <span class="mono">{t.host === '@' ? zone : t.host}</span>
-          <span class="mono t">{t.type}</span>
-          <a class="team" href={teamHref(t.team)}>{t.team}</a>
+          <span class="mono">{tomb.host === '@' ? zone : tomb.host}</span>
+          <span class="mono t">{tomb.type}</span>
+          <a class="team" href={teamHref(tomb.team)}>{tomb.team}</a>
           <span class="dim">
-            deleted {#if t.deleted_by}by <ActorChip actor={t.deleted_by} quiet />{/if} <RelTime iso={t.deleted_at} /> · reserved until <RelTime iso={t.expires_at} />
+            {t('deleted')} {#if tomb.deleted_by}{t('by')} <ActorChip actor={tomb.deleted_by} quiet />{/if} <RelTime iso={tomb.deleted_at} /> · {t('reserved until')} <RelTime iso={tomb.expires_at} />
           </span>
         </li>
       {/each}
@@ -735,48 +737,48 @@
 {/if}
 
 {#if transferring}
-  <div class="pickbar" role="region" aria-label="Transfer selection">
-    <span class="n"><b class="num">{tpicked.length}</b> selected{#if transferFrom}{' '}from team <b>{transferFrom}</b>{/if}</span>
+  <div class="pickbar" role="region" aria-label={t('Transfer selection')}>
+    <span class="n"><b class="num">{tpicked.length}</b> {t('selected')}{#if transferFrom}{' '}{t('from team')} <b>{transferFrom}</b>{/if}</span>
     {#if transferSel.error}<span class="selerr">{transferSel.error}</span>
-    {:else if !tpicked.length}<span class="dim">Select record sets of one team</span>{/if}
+    {:else if !tpicked.length}<span class="dim">{t('Select record sets of one team')}</span>{/if}
     {#if transferFrom || ownerF}
-      <button class="btn quiet" type="button" disabled={!shownTransferable.length} onclick={() => (tpicked = [...new Set([...tpicked, ...shownTransferable.map(keyOf)])])}>Select all shown ({shownTransferable.length})</button>
+      <button class="btn quiet" type="button" disabled={!shownTransferable.length} onclick={() => (tpicked = [...new Set([...tpicked, ...shownTransferable.map(keyOf)])])}>{t('Select all shown ({n})', { n: shownTransferable.length })}</button>
     {/if}
-    {#if tpicked.length}<button class="btn quiet" type="button" onclick={() => (tpicked = [])}>Clear</button>{/if}
+    {#if tpicked.length}<button class="btn quiet" type="button" onclick={() => (tpicked = [])}>{t('Clear')}</button>{/if}
     <span class="sp"></span>
-    <a class="btn quiet link" href={transfersHref({ zone })}>Transfers of this zone</a>
-    <button class="btn quiet" type="button" onclick={stopTransfer}>Cancel</button>
-    <button class="btn primary" type="button" disabled={!tpicked.length || !!transferSel.error} onclick={() => (transferOpen = true)}><Icon name="transfer" size={14} />Transfer…</button>
+    <a class="btn quiet link" href={transfersHref({ zone })}>{t('Transfers of this zone')}</a>
+    <button class="btn quiet" type="button" onclick={stopTransfer}>{t('Cancel')}</button>
+    <button class="btn primary" type="button" disabled={!tpicked.length || !!transferSel.error} onclick={() => (transferOpen = true)}><Icon name="transfer" size={14} />{t('Transfer…')}</button>
   </div>
 {/if}
 
 {#if selecting}
-  <div class="pickbar" role="region" aria-label="Adoption selection">
-    <span class="n"><b class="num">{picked.length}</b> record set{picked.length === 1 ? '' : 's'} selected</span>
-    <button class="btn quiet" type="button" disabled={!shownForeign.length} onclick={() => (picked = [...new Set([...picked, ...shownForeign.map(keyOf)])])}>Select all shown ({shownForeign.length})</button>
-    {#if picked.length}<button class="btn quiet" type="button" onclick={() => (picked = [])}>Clear</button>{/if}
+  <div class="pickbar" role="region" aria-label={t('Adoption selection')}>
+    <span class="n"><b class="num">{picked.length}</b> {t(picked.length === 1 ? 'record set selected' : 'record sets selected')}</span>
+    <button class="btn quiet" type="button" disabled={!shownForeign.length} onclick={() => (picked = [...new Set([...picked, ...shownForeign.map(keyOf)])])}>{t('Select all shown ({n})', { n: shownForeign.length })}</button>
+    {#if picked.length}<button class="btn quiet" type="button" onclick={() => (picked = [])}>{t('Clear')}</button>{/if}
     <span class="sp"></span>
-    <button class="btn quiet" type="button" onclick={() => { selecting = false; picked = []; }}>Cancel</button>
-    <button class="btn primary" type="button" onclick={() => (adoptOpen = true)}>{picked.length ? 'Adopt…' : 'Adopt by filter…'}</button>
+    <button class="btn quiet" type="button" onclick={() => { selecting = false; picked = []; }}>{t('Cancel')}</button>
+    <button class="btn primary" type="button" onclick={() => (adoptOpen = true)}>{picked.length ? t('Adopt…') : t('Adopt by filter…')}</button>
   </div>
 {/if}
 
 {#if staged.length && !selecting && !transferring}
-  <div class="tray" role="region" aria-label="Changes not applied yet">
-    <span class="n"><b class="num">{staged.length}</b> change{staged.length === 1 ? '' : 's'} not applied yet</span>
+  <div class="tray" role="region" aria-label={t('Changes not applied yet')}>
+    <span class="n"><b class="num">{staged.length}</b> {t(staged.length === 1 ? 'change not applied yet' : 'changes not applied yet')}</span>
     <ul class="pending">
       {#each staged as c (stagedKey(c))}
         <li class={c.kind}>
-          <button class="pick-staged" type="button" disabled={c.kind === 'delete'} onclick={() => editStaged(c)} title={c.kind === 'delete' ? 'Will be deleted' : 'Edit this change'}>
+          <button class="pick-staged" type="button" disabled={c.kind === 'delete'} onclick={() => editStaged(c)} title={c.kind === 'delete' ? t('Will be deleted') : t('Edit this change')}>
             <span class="sign" aria-hidden="true">{stageSign[c.kind]}</span><span class="mono">{c.host}</span><span class="t" class:mono={!isForward(c)}>{typeLabel(c.type)}</span>
           </button>
-          <button class="x" type="button" aria-label="Remove the change of {c.host} {c.type}" title="Remove this change" onclick={() => undo(stagedKey(c))}><Icon name="x" size={12} /></button>
+          <button class="x" type="button" aria-label={t('Remove the change of {host} {type}', { host: c.host, type: c.type })} title={t('Remove this change')} onclick={() => undo(stagedKey(c))}><Icon name="x" size={12} /></button>
         </li>
       {/each}
     </ul>
     <span class="sp"></span>
-    <button class="btn quiet" type="button" onclick={() => (staged = [])}>Discard all</button>
-    <button class="btn primary" type="button" onclick={() => { router.setParams({ rr: undefined }); reviewOpen = true; }}>Review and apply…</button>
+    <button class="btn quiet" type="button" onclick={() => (staged = [])}>{t('Discard all')}</button>
+    <button class="btn primary" type="button" onclick={() => { router.setParams({ rr: undefined }); reviewOpen = true; }}>{t('Review and apply…')}</button>
   </div>
 {/if}
 
@@ -840,6 +842,7 @@
       adoptHint={adoptWhyNot}
       onadopt={() => adoptOne(selected)}
       ownership={owns(selected)}
+      reserved={!!reservedFor(selected)}
       ontransfer={selected.owner && pickable(selected) && transferGate.ok ? () => transferOne(selected) : undefined}
     />
   {/key}

@@ -14,6 +14,7 @@
   import PropagationPanel from './PropagationPanel.svelte';
   import { expectOf } from '../lib/propagation';
   import { isForward } from '../lib/forwards';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -118,13 +119,12 @@
   const checkable = $derived((result?.changes ?? []).filter((c) => !isForward(c)));
   const planned = $derived((plan?.changes ?? []).map((c) => ({ c, shown: shownPlanChange(c) })));
   const n = $derived(staged.length);
-  const opVerb = (op: string) => (op === 'create' || op === 'update' || op === 'delete' ? kindVerb[op] : undefined);
-  const changesWord = (k: number) => `${k} change${k === 1 ? '' : 's'}`;
+  const opVerb = (op: string) => (op === 'create' || op === 'update' || op === 'delete' ? t(kindVerb[op]) : undefined);
 </script>
 
-<SidePanel title="Review changes" {onclose} width={640}>
+<SidePanel title={t('Review changes')} {onclose} width={640}>
   {#snippet head()}
-    <p class="eyebrow">{phase === 'done' ? 'Applied' : 'Review changes'}</p>
+    <p class="eyebrow">{phase === 'done' ? t('Applied') : t('Review changes')}</p>
     <h2 class="mono">{zone}</h2>
   {/snippet}
 
@@ -133,24 +133,24 @@
       <div class="donehead">
         <span class="mark"><Seal status="managed" size={26} /></span>
         <div>
-          <p class="big">{changesWord(result.changes.length)} applied</p>
+          <p class="big">{t(result.changes.length === 1 ? '{n} change applied' : '{n} changes applied', { n: result.changes.length })}</p>
           <p class="dim">
-            The zone is up to date at the DNS provider.
-            {#if result.request_id}Request <CopyText text={result.request_id} label="request id" /> ·{/if}
-            <a href={journalHref({ zone })}>journal</a>
+            {t('The zone is up to date at the DNS provider.')}
+            {#if result.request_id}{t('Request')} <CopyText text={result.request_id} label={t('request id')} /> ·{/if}
+            <a href={journalHref({ zone })}>{t('journal')}</a>
           </p>
         </div>
       </div>
       <div class="diffs">
         {#each result.changes as c, i (i)}<div class="diff"><ChangeDiff change={shownPlanChange(c)} {zone} /></div>{/each}
       </div>
-      <p class="dim small">Resolvers may keep the old answer for up to its previous TTL.</p>
+      <p class="dim small">{t('Resolvers may keep the old answer for up to its previous TTL.')}</p>
       {#if checkable.length}
         {@const c = checkable[Math.min(propIndex, checkable.length - 1)]}
         <section class="prop">
-          <h3 class="eyebrow">Propagation</h3>
+          <h3 class="eyebrow">{t('Propagation')}</h3>
           {#if checkable.length > 1}
-            <div class="pick" role="group" aria-label="Record set to check">
+            <div class="pick" role="group" aria-label={t('Record set to check')}>
               {#each checkable as p, i (i)}
                 <button class="btn small" class:on={propIndex === i} type="button" aria-pressed={propIndex === i} onclick={() => (propIndex = i)}>
                   <span class="mono">{p.host} {p.type}</span>
@@ -161,16 +161,16 @@
           {#if c}<PropagationPanel {zone} host={c.host} type={c.type} expect={expectOf(c)} auto />{/if}
         </section>
       {/if}
-      <button class="btn" type="button" onclick={onclose}>Close</button>
+      <button class="btn" type="button" onclick={onclose}>{t('Close')}</button>
     </section>
   {:else}
     {#if dropped.length}
       <div class="notice warn" role="status">
         <Icon name="alert" size={16} />
         <div>
-          <b>{changesWord(dropped.length)} removed from the review:</b> the record set changed since you staged it.
-          <ul class="plain">{#each dropped as d (stagedKey(d))}<li class="mono">{kindVerb[d.kind]} {d.host} {d.type}</li>{/each}</ul>
-          Check the zone and stage them again if they are still needed.
+          <b>{t(dropped.length === 1 ? '{n} change removed from the review:' : '{n} changes removed from the review:', { n: dropped.length })}</b> {t('the record set changed since you staged it.')}
+          <ul class="plain">{#each dropped as d (stagedKey(d))}<li class="mono">{t(kindVerb[d.kind])} {d.host} {d.type}</li>{/each}</ul>
+          {t('Check the zone and stage them again if they are still needed.')}
         </div>
       </div>
     {/if}
@@ -178,14 +178,14 @@
     {#if n > 0 && choice.options.length > 1}
       <div class="teampick">
         {#if choice.choose}
-          <label for="plan-team">Owner team of the new record sets</label>
+          <label for="plan-team">{t('Owner team of the new record sets')}</label>
           <span class="field sel">
             <select id="plan-team" value={choice.team} disabled={phase === 'applying'} onchange={(e) => (chosen = e.currentTarget.value)}>
-              {#each choice.options as t (t)}<option value={t}>{t}{t === me?.default_team ? ' (default)' : ''}</option>{/each}
+              {#each choice.options as tm (tm)}<option value={tm}>{tm}{tm === me?.default_team ? ` (${t('default')})` : ''}</option>{/each}
             </select>
             <span class="chev"><Icon name="chevron" size={12} /></span>
           </span>
-          <p class="dim small">You are a member of several teams: only members of this team will be able to change them.</p>
+          <p class="dim small">{t('You are a member of several teams: only members of this team will be able to change them.')}</p>
         {:else}
           <p class="dim small"><Icon name="team" size={13} /> {choice.note}</p>
         {/if}
@@ -193,49 +193,49 @@
     {/if}
 
     {#if n === 0}
-      <p class="dim">No change staged.</p>
-      <button class="btn close" type="button" onclick={onclose}>Close</button>
+      <p class="dim">{t('No change staged.')}</p>
+      <button class="btn close" type="button" onclick={onclose}>{t('Close')}</button>
     {:else if phase === 'planning'}
-      <p class="status"><span class="spinner" aria-hidden="true"></span>The gate is checking {changesWord(n)}…</p>
+      <p class="status"><span class="spinner" aria-hidden="true"></span>{t(n === 1 ? 'The gate is checking {n} change…' : 'The gate is checking {n} changes…', { n })}</p>
       <div class="diffs">
-        {#each staged as c (stagedKey(c))}<div class="diff"><ChangeDiff change={shownStaged(c)} {zone} link={false} applied={false} verb={kindVerb[c.kind]} /></div>{/each}
+        {#each staged as c (stagedKey(c))}<div class="diff"><ChangeDiff change={shownStaged(c)} {zone} link={false} applied={false} verb={t(kindVerb[c.kind])} /></div>{/each}
       </div>
     {:else if phase === 'refused' && refusal}
       <div class="notice refuse" role="alert">
         <Icon name="lock" size={16} />
         <div>
-          <b>The gate refuses {n === 1 ? 'this change' : 'these changes'}.</b>
+          <b>{n === 1 ? t('The gate refuses this change.') : t('The gate refuses these changes.')}</b>
           {writeReasonText(refusal.reason)}
-          {#if refusal.message}<span class="detail">Details: {refusal.message}</span>{/if}
-          <span class="detail">Nothing was written.</span>
+          {#if refusal.message}<span class="detail">{t('Details: {message}', { message: refusal.message })}</span>{/if}
+          <span class="detail">{t('Nothing was written.')}</span>
         </div>
       </div>
       <div class="refuse-actions">
         {#if refusal.stale}
-          <button class="btn" type="button" disabled={reloading} onclick={reload}><Icon name="undo" size={14} />{reloading ? 'Reloading…' : 'Reload the zone and review again'}</button>
+          <button class="btn" type="button" disabled={reloading} onclick={reload}><Icon name="undo" size={14} />{reloading ? t('Reloading…') : t('Reload the zone and review again')}</button>
         {:else}
-          <button class="btn" type="button" onclick={runPlan}><Icon name="undo" size={14} />Review again</button>
+          <button class="btn" type="button" onclick={runPlan}><Icon name="undo" size={14} />{t('Review again')}</button>
         {/if}
       </div>
-      <h3>Staged changes</h3>
-      <p class="dim small">Remove the change that is refused, then review again.</p>
+      <h3>{t('Staged changes')}</h3>
+      <p class="dim small">{t('Remove the change that is refused, then review again.')}</p>
       <ul class="staged">
         {#each staged as c (stagedKey(c))}
           {@const why = planned.find((p) => p.c.host === c.host && p.c.type === c.type)?.c}
           <li>
-            <ChangeDiff change={shownStaged(c)} {zone} link={false} applied={false} verb={kindVerb[c.kind]} />
+            <ChangeDiff change={shownStaged(c)} {zone} link={false} applied={false} verb={t(kindVerb[c.kind])} />
             {#if why?.reason}<p class="why">{reasonLabel(why.reason)}{why.message ? `: ${why.message}` : ''}</p>{/if}
-            <button class="btn quiet small" type="button" onclick={() => onunstage(stagedKey(c))}><Icon name="trash" size={13} />Remove</button>
+            <button class="btn quiet small" type="button" onclick={() => onunstage(stagedKey(c))}><Icon name="trash" size={13} />{t('Remove')}</button>
           </li>
         {/each}
       </ul>
     {:else if plan}
       <div class="notice ok" role="status">
         <Seal status="managed" size={16} />
-        <div><b>The gate accepts {n === 1 ? 'this change' : `these ${n} changes`}.</b> Check the differences below, then apply.</div>
+        <div><b>{n === 1 ? t('The gate accepts this change.') : t('The gate accepts these {n} changes.', { n })}</b> {t('Check the differences below, then apply.')}</div>
       </div>
       {#if planned.length === 0}
-        <p class="dim">Nothing would change: the zone already has these values.</p>
+        <p class="dim">{t('Nothing would change: the zone already has these values.')}</p>
       {:else}
         <div class="diffs">
           {#each planned as p, i (i)}<div class="diff"><ChangeDiff change={p.shown} {zone} link={false} applied={false} verb={opVerb(p.c.op)} /></div>{/each}
@@ -244,9 +244,9 @@
       <section class="confirm">
         <button class="btn primary" type="button" disabled={phase === 'applying' || planned.length === 0} onclick={apply}>
           <Seal status="managed" size={14} />
-          {phase === 'applying' ? 'Applying…' : `Apply ${changesWord(planned.length)}`}
+          {phase === 'applying' ? t('Applying…') : t(planned.length === 1 ? 'Apply {n} change' : 'Apply {n} changes', { n: planned.length })}
         </button>
-        <p class="dim small">All together or nothing: if the zone changed since this review, nothing is written and you are asked to review again. Every change goes to the journal with your name.</p>
+        <p class="dim small">{t('All together or nothing: if the zone changed since this review, nothing is written and you are asked to review again. Every change goes to the journal with your name.')}</p>
       </section>
     {/if}
   {/if}

@@ -21,6 +21,7 @@
   import { readOnlyLabel, writeAction } from '../lib/rights';
   import { isForward, modeLabel, typeLabel } from '../lib/forwards';
   import type { StagedKind } from '../lib/staging';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -38,6 +39,7 @@
     ownership,
     ontransfer,
     canCheckPropagation = false,
+    reserved = false,
   }: {
     zone: string;
     rr: RRset;
@@ -57,6 +59,8 @@
     ontransfer?: () => void;
     /** The viewer holds dns.read on the record set: the propagation check is offered. */
     canCheckPropagation?: boolean;
+    /** Deleted recently and reserved for a team. */
+    reserved?: boolean;
   } = $props();
   const roTag = $derived(readOnlyLabel(rr));
   const isFwd = $derived(isForward(rr));
@@ -129,13 +133,13 @@
         <div class="sub">
           <span class="type" class:mono={!isFwd}>{typeLabel(rr.type)}</span>
           <StatusBadge status={rr.status} />
-          {#if rr.protected}<span class="flag" title="Protected by the base policy: no role can change it through the gate, even after adoption."><Icon name="lock" size={12} /> Protected</span>{/if}
-          {#if rr.adopted}<span class="flag">Adopted</span>{/if}
+          {#if rr.protected}<span class="flag" title={t('Protected by the base policy: no role can change it through the gate, even after adoption.')}><Icon name="lock" size={12} /> {t('Protected')}</span>{/if}
+          {#if rr.adopted}<span class="flag">{t('Adopted')}</span>{/if}
           {#if roTag}<span class="flag">{roTag}</span>{/if}
-          {#if rr.alias}<span class="flag">Alias</span>{/if}
+          {#if rr.alias}<span class="flag">{t('Alias')}</span>{/if}
         </div>
       </div>
-      <button class="btn quiet icon close" type="button" aria-label="Close" onclick={onclose}><Icon name="x" /></button>
+      <button class="btn quiet icon close" type="button" aria-label={t('Close')} onclick={onclose}><Icon name="x" /></button>
     </header>
 
     <div class="scroll">
@@ -143,14 +147,14 @@
 
       {#if stagedKind}
         <div class="change staged">
-          <p><b>{stagedKind === 'delete' ? 'Staged for deletion.' : 'A change of this record set is staged.'}</b> It is written after you review and apply the zone's changes.</p>
-          {#if stagedKind !== 'delete' && onedit}<button class="btn" type="button" onclick={onedit}>Edit the change</button>{/if}
+          <p><b>{stagedKind === 'delete' ? t('Staged for deletion.') : t('A change of this record set is staged.')}</b> {t("It is written after you review and apply the zone's changes.")}</p>
+          {#if stagedKind !== 'delete' && onedit}<button class="btn" type="button" onclick={onedit}>{t('Edit the change')}</button>{/if}
         </div>
       {:else if writable && (onedit || ondelete)}
         <div class="change">
-          {#if onedit}<button class="btn primary" type="button" onclick={onedit}>Edit…</button>{/if}
-          {#if ondelete}<button class="btn danger" type="button" onclick={ondelete}><Icon name="trash" size={14} />Delete</button>{/if}
-          <p class="dim small">Changes are staged first, then reviewed and applied together.</p>
+          {#if onedit}<button class="btn primary" type="button" onclick={onedit}>{t('Edit…')}</button>{/if}
+          {#if ondelete}<button class="btn danger" type="button" onclick={ondelete}><Icon name="trash" size={14} />{t('Delete')}</button>{/if}
+          <p class="dim small">{t('Changes are staged first, then reviewed and applied together.')}</p>
         </div>
       {:else if readOnlyWhy && !unmanaged && (owned || rr.read_only || rr.alias)}
         <p class="ro-why"><Icon name="lock" size={13} /> {ownership && rr.owner && !ownership.mine ? ownership.text : readOnlyWhy}</p>
@@ -159,10 +163,10 @@
       {#if !owned && !unmanaged && onadopt && !rr.read_only}
         <div class="adopt">
           {#if rr.protected}
-            <p class="dim"><Icon name="lock" size={12} /> Protected by the base policy: it cannot be adopted.</p>
+            <p class="dim"><Icon name="lock" size={12} /> {t('Protected by the base policy: it cannot be adopted.')}</p>
           {:else if canAdopt}
-            <button class="btn primary" type="button" onclick={onadopt}><Seal status="managed" size={13} />Adopt this record set…</button>
-            <p class="dim small">Opens the adoption with this record set selected: you choose the owner team and review it before anything changes.</p>
+            <button class="btn primary" type="button" onclick={onadopt}><Seal status="managed" size={13} />{t('Adopt this record set…')}</button>
+            <p class="dim small">{t('Opens the adoption with this record set selected: you choose the owner team and review it before anything changes.')}</p>
           {:else}
             <p class="dim">{adoptHint}</p>
           {/if}
@@ -171,86 +175,86 @@
 
       {#if rr.forward}
         <section>
-          <h3 class="eyebrow">Redirect</h3>
+          <h3 class="eyebrow">{t('Redirect')}</h3>
           <dl class="fwd">
-            <dt>Kind</dt><dd>{modeLabel(rr.forward.type)}</dd>
-            <dt>Target URL</dt><dd><CopyText text={rr.forward.url} label="target URL" /></dd>
-            {#if rr.forward.title}<dt>Title</dt><dd>{rr.forward.title}</dd>{/if}
-            {#if rr.forward.keywords}<dt>Keywords</dt><dd>{rr.forward.keywords}</dd>{/if}
-            {#if rr.forward.description}<dt>Description</dt><dd>{rr.forward.description}</dd>{/if}
+            <dt>{t('Kind')}</dt><dd>{modeLabel(rr.forward.type)}</dd>
+            <dt>{t('Target URL')}</dt><dd><CopyText text={rr.forward.url} label={t('target URL')} /></dd>
+            {#if rr.forward.title}<dt>{t('Title')}</dt><dd>{rr.forward.title}</dd>{/if}
+            {#if rr.forward.keywords}<dt>{t('Keywords')}</dt><dd>{rr.forward.keywords}</dd>{/if}
+            {#if rr.forward.description}<dt>{t('Description')}</dt><dd>{rr.forward.description}</dd>{/if}
           </dl>
-          <p class="dim small">Answered by the DNS provider for <span class="mono">http://{rr.host === '@' ? zone : `${rr.host}.${zone}`}/</span>; HTTPS needs a redirect subscription on the domain.</p>
+          <p class="dim small">{t('Answered by the DNS provider for')} <span class="mono">http://{rr.host === '@' ? zone : `${rr.host}.${zone}`}/</span>{t('; HTTPS needs a redirect subscription on the domain.')}</p>
         </section>
       {:else if rr.alias}
         <section>
-          <h3 class="eyebrow">Alias target</h3>
+          <h3 class="eyebrow">{t('Alias target')}</h3>
           <ul class="values">
-            <li><CopyText text={rr.alias.target} label="alias target" /></li>
+            <li><CopyText text={rr.alias.target} label={t('alias target')} /></li>
           </ul>
-          <p class="dim small">Hosted zone <span class="mono">{rr.alias.hosted_zone_id}</span> · target health {rr.alias.evaluate_target_health ? 'evaluated' : 'not evaluated'}</p>
+          <p class="dim small">{t('Hosted zone')} <span class="mono">{rr.alias.hosted_zone_id}</span> · {rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}</p>
         </section>
       {:else}
         <section>
-          <h3 class="eyebrow">Values</h3>
+          <h3 class="eyebrow">{t('Values')}</h3>
           <ul class="values">
-            {#each rr.values as v (v)}<li><CopyText text={v} label="value" /></li>{/each}
+            {#each rr.values as v (v)}<li><CopyText text={v} label={t('value')} /></li>{/each}
           </ul>
         </section>
       {/if}
 
-      {#if ownership && !unmanaged && (rr.owner || ownership.text.includes('reserved'))}
+      {#if ownership && !unmanaged && (rr.owner || reserved)}
         <div class="ownnote" class:mine={ownership.mine}>
           <p><Icon name="team" size={13} /> {ownership.text}</p>
-          {#if ontransfer}<button class="btn quiet small" type="button" onclick={ontransfer}><Icon name="transfer" size={13} />Request a transfer…</button>{/if}
+          {#if ontransfer}<button class="btn quiet small" type="button" onclick={ontransfer}><Icon name="transfer" size={13} />{t('Request a transfer…')}</button>{/if}
         </div>
       {/if}
 
       <section class="facts">
         {#if !isFwd}<div><span class="eyebrow">TTL</span><span class="mono num">{fmtTTL(rr.ttl)} <span class="dim">({rr.ttl}s)</span></span></div>{/if}
         <div>
-          <span class="eyebrow">Owner team</span>
-          {#if rr.owner}<a class="team" href={teamHref(rr.owner)}>{rr.owner}</a>{#if ownership?.mine}<span class="dim small">your team</span>{/if}
-          {:else}<span class="dim">— (not managed by the gate)</span>{/if}
+          <span class="eyebrow">{t('Owner team')}</span>
+          {#if rr.owner}<a class="team" href={teamHref(rr.owner)}>{rr.owner}</a>{#if ownership?.mine}<span class="dim small">{t('your team')}</span>{/if}
+          {:else}<span class="dim">— {t('(not managed by the gate)')}</span>{/if}
         </div>
         {#if rr.expires_at}
-          <div><span class="eyebrow">Expires</span><span class="expire"><Icon name="clock" size={14} /> <RelTime iso={rr.expires_at} /></span></div>
+          <div><span class="eyebrow">{t('Expires')}</span><span class="expire"><Icon name="clock" size={14} /> <RelTime iso={rr.expires_at} /></span></div>
         {/if}
         {#if rr.last_request_id}
-          <div><span class="eyebrow">Last request</span><CopyText text={rr.last_request_id} label="request id" /></div>
+          <div><span class="eyebrow">{t('Last request')}</span><CopyText text={rr.last_request_id} label={t('request id')} /></div>
         {/if}
       </section>
 
       {#if !unmanaged && !isFwd && canCheckPropagation}
         <section>
-          <h3 class="eyebrow">Propagation</h3>
+          <h3 class="eyebrow">{t('Propagation')}</h3>
           <PropagationPanel {zone} host={rr.host} type={rr.type} />
         </section>
       {/if}
 
       {#if rr.created_by || rr.updated_by}
         <section>
-          <h3 class="eyebrow">Who changed it</h3>
+          <h3 class="eyebrow">{t('Who changed it')}</h3>
           <ol class="chain">
             {#if rr.created_by}
               <li>
-                <span class="step">{rr.adopted ? 'Adopted by' : 'Created by'}</span>
+                <span class="step">{rr.adopted ? t('Adopted by') : t('Created by')}</span>
                 <ActorChip actor={rr.created_by} />
                 <RelTime iso={rr.created_at} />
-                <span class="subject"><CopyText text={rr.created_by.subject} label="subject" /></span>
+                <span class="subject"><CopyText text={rr.created_by.subject} label={t('subject')} /></span>
               </li>
             {/if}
             {#if rr.updated_by}
               <li>
-                <span class="step">Last changed by</span>
+                <span class="step">{t('Last changed by')}</span>
                 <ActorChip actor={rr.updated_by} />
                 <RelTime iso={rr.updated_at} />
-                <span class="subject"><CopyText text={rr.updated_by.subject} label="subject" /></span>
+                <span class="subject"><CopyText text={rr.updated_by.subject} label={t('subject')} /></span>
               </li>
             {/if}
             {#if rr.status === 'tainted' || rr.status === 'missing'}
               <li class="broken">
-                <span class="step">Then</span>
-                <span>changed outside the gate</span>
+                <span class="step">{t('Then')}</span>
+                <span>{t('changed outside the gate')}</span>
               </li>
             {/if}
           </ol>
@@ -259,13 +263,13 @@
 
       {#if !whoCanHidden}
         <section>
-          <h3 class="eyebrow">Who can change this {isFwd ? 'forward' : 'record'}</h3>
+          <h3 class="eyebrow">{isFwd ? t('Who can change this forward') : t('Who can change this record')}</h3>
           {#if !whoCan}
             <div class="skeleton line"></div>
           {:else if whoCan.protected}
-            <p class="who-prot"><Icon name="lock" size={14} /> Protected by the base policy: no role can change it through the gate.</p>
+            <p class="who-prot"><Icon name="lock" size={14} /> {t('Protected by the base policy: no role can change it through the gate.')}</p>
           {:else if whoCan.entries.length === 0}
-            <p class="dim">No binding grants write on this record set.</p>
+            <p class="dim">{t('No binding grants write on this record set.')}</p>
           {:else}
             <ul class="whocan">
               {#each whoCan.entries as w, i (i)}
@@ -282,7 +286,7 @@
                 </li>
               {/each}
             </ul>
-            {#if rr.owner}<p class="dim small">Ownership still applies: only team <b>{rr.owner}</b> can modify it once created.</p>{/if}
+            {#if rr.owner}<p class="dim small">{t('Ownership still applies: only team')} <b>{rr.owner}</b> {t('can modify it once created.')}</p>{/if}
           {/if}
         </section>
       {/if}
@@ -302,8 +306,8 @@
 
       <section>
         <div class="hist-head">
-          <h3 class="eyebrow">History</h3>
-          <a href={journalHref({ zone })} class="more">Zone journal <Icon name="arrow" size={12} /></a>
+          <h3 class="eyebrow">{t('History')}</h3>
+          <a href={journalHref({ zone })} class="more">{t('Zone journal')} <Icon name="arrow" size={12} /></a>
         </div>
         {#if historyError}
           <p class="dim">{historyError}</p>
@@ -311,7 +315,7 @@
           <div class="skeleton line"></div>
           <div class="skeleton line short"></div>
         {:else if history.length === 0}
-          <p class="dim">No gate activity on this record set.</p>
+          <p class="dim">{t('No gate activity on this record set.')}</p>
         {:else}
           <div class="history">
             {#each history as e (e.request_id)}<AuditItem entry={e} compact />{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n';
   let {
     options,
     values = $bindable([]),
@@ -17,9 +18,9 @@
     <button type="button" class="t" class:mono class:danger={danger.includes(o)} aria-pressed={values.includes(o)} onclick={() => toggle(o)}>{o}</button>
   {/each}
   {#each extra as o (o)}
-    <button type="button" class="t unknown" class:mono aria-pressed="true" title="Not an available option" onclick={() => toggle(o)}>{o}</button>
+    <button type="button" class="t unknown" class:mono aria-pressed="true" title={t('Not an available option')} onclick={() => toggle(o)}>{o}</button>
   {/each}
-  {#if !opts.length && !extra.length}<span class="none">nothing to choose from yet</span>{/if}
+  {#if !opts.length && !extra.length}<span class="none">{t('nothing to choose from yet')}</span>{/if}
 </div>
 
 <style>

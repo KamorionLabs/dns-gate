@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { TransferStatus } from '../../lib/types';
   import { transferStatusLabel } from '../../lib/teams';
+  import { t } from '../../lib/i18n';
   let { status }: { status: TransferStatus } = $props();
 </script>
 
-<span class="b {status}">{transferStatusLabel[status]}</span>
+<span class="b {status}">{t(transferStatusLabel[status])}</span>
 
 <style>
   .b {

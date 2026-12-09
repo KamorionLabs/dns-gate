@@ -5,6 +5,7 @@
   import { zoneHref } from '../lib/router.svelte';
   import { forwardLines, isForward, typeLabel } from '../lib/forwards';
   import Host from './Host.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     change,
@@ -37,7 +38,7 @@
 
 <div class="change {change.op}" class:proposed={!applied}>
   <div class="head">
-    <span class="op">{verb ?? (applied ? opLabel[change.op] : 'Proposed')}{#if retyped}<span class="retype">(type {change.old_type} → {change.type})</span>{/if}</span>
+    <span class="op">{verb ?? (applied ? opLabel[change.op] : t('Proposed'))}{#if retyped}<span class="retype">(type {change.old_type} → {change.type})</span>{/if}</span>
     {#if link && zone}
       <a href={zoneHref(zone, { rr: `${change.host}/${change.type}` })}><Host host={change.host} {zone} showZone={false} /></a>
     {:else}
@@ -53,7 +54,7 @@
   {#if lines.length}
     <ul class="values mono">
       {#each lines as l, i (i)}
-        <li class={l.kind}><span class="sign" aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span><span class="sr-only">{l.kind === 'add' ? 'added' : l.kind === 'del' ? 'removed' : 'unchanged'}</span>{l.v}</li>
+        <li class={l.kind}><span class="sign" aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span><span class="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : t('unchanged')}</span>{l.v}</li>
       {/each}
     </ul>
   {/if}

@@ -22,6 +22,7 @@
   import { hostMatch } from '../lib/glob';
   import SidePanel from './SidePanel.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -87,7 +88,7 @@
     onstage({ kind, host, type: URLFWD, forward, requireHttps: draft.requireHttps || undefined, before: seed.editing });
   }
 
-  const title = isEdit ? 'Edit URL forward' : 'Add a URL forward';
+  const title = isEdit ? t('Edit URL forward') : t('Add a URL forward');
 </script>
 
 <SidePanel {title} {onclose} width={600}>
@@ -99,50 +100,50 @@
   <form class="form" onsubmit={submit} novalidate>
     {#if !isEdit}
       <div class="row">
-        <label class="lbl" for="ff-host">Name</label>
+        <label class="lbl" for="ff-host">{t('Name')}</label>
         <div class="hostline">
           <span class="field host"><input id="ff-host" class="mono" bind:value={draft.host} placeholder="www" autocomplete="off" spellcheck="false" aria-invalid={tried && !!check.host} /></span>
           <span class="suffix mono">.{zone}</span>
         </div>
-        <p class="hint">Visitors of this name are sent to the URL. Type <span class="mono">@</span> for <span class="mono">{zone}</span> itself.</p>
+        <p class="hint">{t('Visitors of this name are sent to the URL. Type')} <span class="mono">@</span> {t('for')} <span class="mono">{zone}</span> {t('itself.')}</p>
         {#if tried && check.host}<p class="err">{check.host}</p>{/if}
-        {#if reserved}<p class="warn" class:block={reservedOther}><Icon name={reservedOther ? 'lock' : 'team'} size={12} /> {reservationText(me, reserved)}{reservedOther ? ' The gate will refuse it.' : ''}</p>{/if}
-        {#if outOfScope}<p class="warn"><Icon name="alert" size={12} /> Your roles allow forwards only at names matching <span class="mono">{allowedHosts.join(', ')}</span>: the gate will refuse this one.</p>{/if}
+        {#if reserved}<p class="warn" class:block={reservedOther}><Icon name={reservedOther ? 'lock' : 'team'} size={12} /> {reservationText(me, reserved)}{reservedOther ? ' ' + t('The gate will refuse it.') : ''}</p>{/if}
+        {#if outOfScope}<p class="warn"><Icon name="alert" size={12} /> {t('Your roles allow forwards only at names matching')} <span class="mono">{allowedHosts.join(', ')}</span>{t(': the gate will refuse this one.')}</p>{/if}
       </div>
     {/if}
 
     <div class="row">
-      <span class="lbl" id="ff-mode">Kind</span>
+      <span class="lbl" id="ff-mode">{t('Kind')}</span>
       <div class="modes" role="radiogroup" aria-labelledby="ff-mode">
         {#each FORWARD_MODES as m (m)}
           <button type="button" role="radio" aria-checked={draft.mode === m} onclick={() => setMode(m)}>
-            <span class="t">{modeSpecs[m].title}</span><span class="tt mono">{m === 'frame' ? 'frame' : `HTTP ${m}`}</span>
+            <span class="t">{t(modeSpecs[m].title)}</span><span class="tt mono">{m === 'frame' ? 'frame' : `HTTP ${m}`}</span>
           </button>
         {/each}
       </div>
-      <p class="help">{modeSpecs[draft.mode].help}</p>
+      <p class="help">{t(modeSpecs[draft.mode].help)}</p>
     </div>
 
     <div class="row">
-      <label class="lbl" for="ff-url">Target URL</label>
+      <label class="lbl" for="ff-url">{t('Target URL')}</label>
       <span class="field wide"><input id="ff-url" class="mono" type="url" bind:value={draft.url} placeholder="https://www.example.com/" autocomplete="off" spellcheck="false" aria-invalid={tried && !!check.url} /></span>
       {#if tried && check.url}<p class="err">{check.url}</p>{/if}
     </div>
 
     {#if draft.mode === 'frame'}
       <fieldset class="row frame">
-        <legend class="lbl">Framing page <span class="dim">(optional)</span></legend>
-        <label class="vf"><span class="vl">Title</span><span class="field wide"><input bind:value={draft.title} placeholder="Example shop" autocomplete="off" /></span></label>
-        <label class="vf"><span class="vl">Keywords</span><span class="field wide"><input bind:value={draft.keywords} placeholder="shop, gifts" autocomplete="off" /></span></label>
-        <label class="vf"><span class="vl">Description</span><span class="field wide"><input bind:value={draft.description} placeholder="Gifts delivered in 48 hours" autocomplete="off" /></span></label>
+        <legend class="lbl">{t('Framing page')} <span class="dim">{t('(optional)')}</span></legend>
+        <label class="vf"><span class="vl">{t('Title')}</span><span class="field wide"><input bind:value={draft.title} placeholder={t('Example shop')} autocomplete="off" /></span></label>
+        <label class="vf"><span class="vl">{t('Keywords')}</span><span class="field wide"><input bind:value={draft.keywords} placeholder={t('shop, gifts')} autocomplete="off" /></span></label>
+        <label class="vf"><span class="vl">{t('Description')}</span><span class="field wide"><input bind:value={draft.description} placeholder={t('Gifts delivered in 48 hours')} autocomplete="off" /></span></label>
       </fieldset>
     {/if}
 
     <div class="row">
-      <label class="check"><input type="checkbox" bind:checked={draft.requireHttps} /> Require HTTPS</label>
-      <p class="hint">The gate refuses the change unless the forwards of this zone answer HTTPS too. It is checked when the change is applied, not stored. The target URL may start with https:// either way.</p>
+      <label class="check"><input type="checkbox" bind:checked={draft.requireHttps} /> {t('Require HTTPS')}</label>
+      <p class="hint">{t('The gate refuses the change unless the forwards of this zone answer HTTPS too. It is checked when the change is applied, not stored. The target URL may start with https:// either way.')}</p>
       {#if note}<p class="https {note.tone}"><Icon name={note.tone === 'ok' ? 'check' : 'alert'} size={12} /> {note.text}</p>{/if}
-      {#if draft.requireHttps && serves === false}<p class="warn block"><Icon name="lock" size={12} /> The gate will refuse it: forwards of this zone answer plain HTTP only.</p>{/if}
+      {#if draft.requireHttps && serves === false}<p class="warn block"><Icon name="lock" size={12} /> {t('The gate will refuse it: forwards of this zone answer plain HTTP only.')}</p>{/if}
     </div>
 
     {#if tried && check.form.length}
@@ -153,16 +154,16 @@
 
     {#if forward.url && !check.url && !check.host && draft.host.trim()}
       <section class="result">
-        <span class="eyebrow">Will be written as</span>
+        <span class="eyebrow">{t('Will be written as')}</span>
         <pre class="mono">{forwardPreview(host, zone, forward)}{#if forward.title}{'\n'}title: {forward.title}{/if}{#if forward.keywords}{'\n'}keywords: {forward.keywords}{/if}{#if forward.description}{'\n'}description: {forward.description}{/if}</pre>
       </section>
     {/if}
 
     <div class="actions">
-      <button class="btn primary" type="submit"><Icon name="check" size={14} />{isEdit ? 'Keep this change' : 'Add to the changes'}</button>
-      <button class="btn quiet" type="button" onclick={onclose}>Cancel</button>
+      <button class="btn primary" type="submit"><Icon name="check" size={14} />{isEdit ? t('Keep this change') : t('Add to the changes')}</button>
+      <button class="btn quiet" type="button" onclick={onclose}>{t('Cancel')}</button>
     </div>
-    <p class="dim small">Nothing is written yet: changes are reviewed together, then applied.</p>
+    <p class="dim small">{t('Nothing is written yet: changes are reviewed together, then applied.')}</p>
   </form>
 </SidePanel>
 

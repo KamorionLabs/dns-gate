@@ -391,6 +391,13 @@ type UI struct {
 	CLIScope string `yaml:"cli_scope"`
 	// SAML replaces the OIDC login with a SAML 2.0 login.
 	SAML *UISAML `yaml:"saml"`
+	// Locale is the language of the web console: en (default) or fr.
+	Locale string `yaml:"locale"`
+	// Theme is the look of the web console: ledger (default) or kamorion.
+	Theme string `yaml:"theme"`
+	// InstanceName is shown next to the product name in the console header
+	// (the customer or environment the gate serves). Optional.
+	InstanceName string `yaml:"instance_name"`
 
 	ClientSecret string `yaml:"-"` // DNS_GATE_UI_CLIENT_SECRET(_FILE), optional (public client)
 	SessionKey   []byte `yaml:"-"` // DNS_GATE_SESSION_KEY(_FILE), 32 bytes, hex or base64
@@ -913,6 +920,12 @@ func (c *Config) defaults() {
 	if c.Propagation.RequestsPerMinute == 0 {
 		c.Propagation.RequestsPerMinute = 30
 	}
+	if c.UI.Locale == "" {
+		c.UI.Locale = "en"
+	}
+	if c.UI.Theme == "" {
+		c.UI.Theme = "ledger"
+	}
 	if c.UI.SessionTTL == 0 {
 		c.UI.SessionTTL = Duration(8 * time.Hour)
 	}
@@ -1423,6 +1436,15 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	if c.UI.Locale != "en" && c.UI.Locale != "fr" {
+		add("ui.locale: en or fr")
+	}
+	if c.UI.Theme != "ledger" && c.UI.Theme != "kamorion" {
+		add("ui.theme: ledger or kamorion")
+	}
+	if len(c.UI.InstanceName) > 40 || strings.ContainsAny(c.UI.InstanceName, "<>\n") {
+		add("ui.instance_name: at most 40 characters, no line break or angle bracket")
+	}
 	if c.UI.Enabled && c.UI.SAML != nil {
 		if len(c.UI.SessionKey) != 32 {
 			add("ui: session key missing or not 32 bytes (DNS_GATE_SESSION_KEY or DNS_GATE_SESSION_KEY_FILE)")

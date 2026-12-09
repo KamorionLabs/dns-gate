@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
   let { text, label }: { text: string; label?: string } = $props();
   let copied = $state(false);
 
@@ -14,10 +15,10 @@
   }
 </script>
 
-<button type="button" class="copy mono" onclick={copy} title="Copy {label ?? text}">
+<button type="button" class="copy mono" onclick={copy} title={t('Copy {label}', { label: label ?? text })}>
   <span class="text">{text}</span>
   <span class="ico" class:ok={copied}><Icon name={copied ? 'check' : 'copy'} size={12} /></span>
-  <span class="sr-only" aria-live="polite">{copied ? 'Copied' : ''}</span>
+  <span class="sr-only" aria-live="polite">{copied ? t('Copied') : ''}</span>
 </button>
 
 <style>

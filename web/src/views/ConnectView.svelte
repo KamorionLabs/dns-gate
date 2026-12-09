@@ -15,6 +15,7 @@
     terraformProvider,
     tokenCommand,
   } from '../lib/connect';
+  import { t } from '../lib/i18n';
   import CopyText from '../components/CopyText.svelte';
   import HclBlock from '../components/HclBlock.svelte';
   import Icon from '../components/Icon.svelte';
@@ -51,26 +52,28 @@
     { key: 'api', label: 'API' },
     { key: 'apps', label: 'Connected applications' },
   ] as const;
-  const tab = $derived(tabs.find((t) => t.key === router.params.get('tab'))?.key ?? 'desktop');
+  const tab = $derived(tabs.find((x) => x.key === router.params.get('tab'))?.key ?? 'desktop');
   const entra = $derived(info?.issuer?.kind === 'entra');
-  const mcpState = $derived(!info?.mcp.enabled ? 'Disabled' : info.mcp.allow_writes ? 'Read and write' : 'Read-only');
+  // A translated sentence cut around its {slots}: the markup of each slot stays in the template.
+  const parts = (en: string) => t(en).split(/\{\w+\}/);
+  const mcpState = $derived(!info?.mcp.enabled ? t('Disabled') : info.mcp.allow_writes ? t('Read and write') : t('Read-only'));
 </script>
 
 <header class="head">
-  <p class="eyebrow">Connect</p>
-  <h1>Use the gate from your assistant, Terraform or scripts</h1>
-  <p class="meta">Every snippet below is filled in for this gate. You sign in as yourself: the gate applies your permissions, nothing more.</p>
+  <p class="eyebrow">{t('Connect')}</p>
+  <h1>{t('Use the gate from your assistant, Terraform or scripts')}</h1>
+  <p class="meta">{t('Every snippet below is filled in for this gate. You sign in as yourself: the gate applies your permissions, nothing more.')}</p>
 </header>
 
 {#if error}
-  <div class="empty"><strong>Connection details could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('Connection details could not be loaded')}</strong>{error}</div>
 {:else if !info}
   <div class="skeleton block"></div>
 {:else}
-  <div class="tabs" role="tablist" aria-label="Tool">
-    {#each tabs as t (t.key)}
-      <button role="tab" type="button" aria-selected={tab === t.key} onclick={() => router.setParams({ tab: t.key === 'desktop' ? undefined : t.key })}>
-        {t.label}{#if t.key === 'desktop'}<span class="rec">Recommended</span>{/if}
+  <div class="tabs" role="tablist" aria-label={t('Tool')}>
+    {#each tabs as tb (tb.key)}
+      <button role="tab" type="button" aria-selected={tab === tb.key} onclick={() => router.setParams({ tab: tb.key === 'desktop' ? undefined : tb.key })}>
+        {t(tb.label)}{#if tb.key === 'desktop'}<span class="rec">{t('Recommended')}</span>{/if}
       </button>
     {/each}
   </div>
@@ -82,108 +85,123 @@
   <section class="panel" role="tabpanel">
     {#if tab === 'claude-code' || tab === 'desktop'}
       {#if !info.mcp.enabled}
-        <p class="note off"><Icon name="lock" size={14} /><span>The MCP server is disabled on this gate. Administrators enable it with <span class="mono">mcp.enabled</span>.</span></p>
+        {@const p = parts('The MCP server is disabled on this gate. Administrators enable it with {key}.')}
+        <p class="note off"><Icon name="lock" size={14} /><span>{p[0]}<span class="mono">mcp.enabled</span>{p[1]}</span></p>
       {:else if !info.mcp.allow_writes}
-        <p class="note"><Icon name="shield" size={14} /><span>Read-only: assistants can look up zones, records and the journal, not change them.</span></p>
+        <p class="note"><Icon name="shield" size={14} /><span>{t('Read-only: assistants can look up zones, records and the journal, not change them.')}</span></p>
       {:else}
-        <p class="note"><Icon name="shield" size={14} /><span>Assistants can change records, always through a plan then an apply, and only records your teams own.</span></p>
+        <p class="note"><Icon name="shield" size={14} /><span>{t('Assistants can change records, always through a plan then an apply, and only records your teams own.')}</span></p>
       {/if}
     {/if}
 
     {#if tab === 'claude-code' && info.mcp.enabled}
-      <p class="lead">One command. Claude Code runs the helper on every connection and again on a 401 or 403, so the token never goes stale.</p>
+      {@const lists = parts('In Claude Code, {mcp} lists {server} as connected.')}
+      <p class="lead">{t('One command. Claude Code runs the helper on every connection and again on a 401 or 403, so the token never goes stale.')}</p>
       <ol class="steps">
         {#if entra}
-          <li>Install the <a href="https://learn.microsoft.com/cli/azure/install-azure-cli" target="_blank" rel="noreferrer">Azure CLI</a> and <a href="https://jqlang.org/download/" target="_blank" rel="noreferrer">jq</a>.</li>
-          <li>Sign in to the gate's tenant: <CopyText text={loginCommand(info)} label="login command" /></li>
+          {@const p = parts('Install the {azure} and {jq}.')}
+          <li>{p[0]}<a href="https://learn.microsoft.com/cli/azure/install-azure-cli" target="_blank" rel="noreferrer">Azure CLI</a>{p[1]}<a href="https://jqlang.org/download/" target="_blank" rel="noreferrer">jq</a>{p[2]}</li>
+          <li>{t("Sign in to the gate's tenant:")} <CopyText text={loginCommand(info)} label={t('login command')} /></li>
         {:else}
-          <li>Install <a href="https://jqlang.org/download/" target="_blank" rel="noreferrer">jq</a> and a command that prints an access token of <span class="mono">{info.issuer?.url ?? 'the gate issuer'}</span> on stdout.</li>
+          {@const p = parts('Install {jq} and a command that prints an access token of {issuer} on stdout.')}
+          <li>{p[0]}<a href="https://jqlang.org/download/" target="_blank" rel="noreferrer">jq</a>{p[1]}<span class="mono">{info.issuer?.url ?? t('the gate issuer')}</span>{p[2]}</li>
         {/if}
         <li>
-          Add the server{#if !entra}, replacing <span class="mono">{TOKEN_COMMAND_PLACEHOLDER}</span>{/if}:
+          {#if entra}{t('Add the server:')}{:else}{@const p = parts('Add the server, replacing {command}:')}{p[0]}<span class="mono">{t(TOKEN_COMMAND_PLACEHOLDER)}</span>{p[1]}{/if}
           <HclBlock hcl={claudeCodeCommand(info)} filename="shell" download={false} wrap />
         </li>
-        <li>In Claude Code, <span class="mono">/mcp</span> lists <span class="mono">dns-gate</span> as connected.</li>
+        <li>{lists[0]}<span class="mono">/mcp</span>{lists[1]}<span class="mono">dns-gate</span>{lists[2]}</li>
       </ol>
       {#if entra}
-        <p class="hint">If <span class="mono">az</span> answers that consent is required (AADSTS65001), the gate application does not trust the Azure CLI yet: ask the gate administrators to pre-authorize it.</p>
+        {@const p = parts('If {az} answers that consent is required (AADSTS65001), the gate application does not trust the Azure CLI yet: ask the gate administrators to pre-authorize it.')}
+        <p class="hint">{p[0]}<span class="mono">az</span>{p[1]}</p>
       {/if}
     {:else if tab === 'desktop' && info.mcp.enabled}
       {#if info.claude_desktop_extension_url}
-        <p class="lead"><strong>Recommended for most people.</strong> Add the gate to Claude Desktop as an extension: no terminal, nothing else to install, you sign in with your usual account.</p>
-        <p><a class="btn primary" href={CLAUDE_DESKTOP_EXTENSION_PATH} download><Icon name="download" size={14} />Download the Claude Desktop extension</a></p>
+        {@const dbl = parts('Double-click the downloaded file, or drag it into Claude Desktop under {settings}, {extensions}. Then click {install}.')}
+        {@const conv = parts("Start a {new}: a conversation opened before the sign-in does not pick up the gate's tools.")}
+        <p class="lead"><strong>{t('Recommended for most people.')}</strong> {t('Add the gate to Claude Desktop as an extension: no terminal, nothing else to install, you sign in with your usual account.')}</p>
+        <p><a class="btn primary" href={CLAUDE_DESKTOP_EXTENSION_PATH} download><Icon name="download" size={14} />{t('Download the Claude Desktop extension')}</a></p>
         <ol class="steps">
-          <li>Download the extension with the button above.</li>
-          <li>Double-click the downloaded file, or drag it into Claude Desktop under <strong>Settings</strong>, <strong>Extensions</strong>. Then click <strong>Install</strong>.</li>
-          <li>Your browser then opens: sign in once. The gate's tools appear in Claude as soon as you are signed in, and Claude stays signed in after that.</li>
-          <li>Start a <strong>new conversation</strong>: a conversation opened before the sign-in does not pick up the gate's tools.</li>
+          <li>{t('Download the extension with the button above.')}</li>
+          <li>{dbl[0]}<strong>{t('Settings')}</strong>{dbl[1]}<strong>{t('Extensions')}</strong>{dbl[2]}<strong>{t('Install')}</strong>{dbl[3]}</li>
+          <li>{t("Your browser then opens: sign in once. The gate's tools appear in Claude as soon as you are signed in, and Claude stays signed in after that.")}</li>
+          <li>{conv[0]}<strong>{t('new conversation')}</strong>{conv[1]}</li>
         </ol>
-        <p class="hint">If Claude Desktop refuses to install it, your organization may only allow approved extensions: ask your Claude administrators.</p>
+        <p class="hint">{t('If Claude Desktop refuses to install it, your organization may only allow approved extensions: ask your Claude administrators.')}</p>
       {/if}
+      {@const adv = parts('Advanced: {bridge} and other MCP clients')}
+      {@const bridge = parts('Claude Desktop and most other MCP clients only start local servers: {bridge} (Node.js, run with npx) bridges them to the gate.')}
+      {@const paste = parts('Add the server to {file} (Settings, Developer, Edit config) and paste the token after {bearer}:')}
+      {@const refresh = parts('The token lasts about an hour. To refresh it, run the token command again, replace {header} and restart the client; the extension and Claude Code refresh it on their own. Clients that speak Streamable HTTP and accept custom headers can use the endpoint directly with an {auth} header.')}
       <details class="advanced" open={!info.claude_desktop_extension_url}>
-        <summary>Advanced: <span class="mono">mcp-remote</span> and other MCP clients</summary>
-        <p class="lead">Claude Desktop and most other MCP clients only start local servers: <span class="mono">mcp-remote</span> (Node.js, run with npx) bridges them to the gate.</p>
+        <summary>{adv[0]}<span class="mono">mcp-remote</span>{adv[1]}</summary>
+        <p class="lead">{bridge[0]}<span class="mono">mcp-remote</span>{bridge[1]}</p>
         <ol class="steps">
-          <li>Get a token: <CopyText text={tokenCommand(info)} label="token command" /></li>
+          <li>{t('Get a token:')} <CopyText text={tokenCommand(info)} label={t('token command')} /></li>
           <li>
-            Add the server to <span class="mono">claude_desktop_config.json</span> (Settings, Developer, Edit config) and paste the token after <span class="mono">Bearer </span>:
+            {paste[0]}<span class="mono">claude_desktop_config.json</span>{paste[1]}<span class="mono">Bearer </span>{paste[2]}
             <HclBlock hcl={desktopConfig(info)} filename="claude_desktop_config.json" download={false} />
           </li>
-          <li>Restart the client.</li>
+          <li>{t('Restart the client.')}</li>
         </ol>
-        <p class="hint">The token lasts about an hour. To refresh it, run the token command again, replace <span class="mono">AUTH_HEADER</span> and restart the client; the extension and Claude Code refresh it on their own. Clients that speak Streamable HTTP and accept custom headers can use the endpoint directly with an <span class="mono">Authorization: Bearer</span> header.</p>
+        <p class="hint">{refresh[0]}<span class="mono">AUTH_HEADER</span>{refresh[1]}<span class="mono">Authorization: Bearer</span>{refresh[2]}</p>
       </details>
     {:else if tab === 'terraform'}
-      <p class="lead">The <span class="mono">KamorionLabs/dnsgate</span> provider talks to the gate, whatever the DNS provider behind a zone: the gate holds the provider credentials, Terraform only proves who runs it.</p>
+      {@const lead = parts('The {provider} provider talks to the gate, whatever the DNS provider behind a zone: the gate holds the provider credentials, Terraform only proves who runs it.')}
+      <p class="lead">{lead[0]}<span class="mono">KamorionLabs/dnsgate</span>{lead[1]}</p>
       <HclBlock hcl={terraformProvider(info, exampleZone)} filename="main.tf" />
       <p class="hint">
-        {#if info.tokens_url}Terraform reads its token from <span class="mono">{TOKEN_ENV}</span>: get one with <strong>Get an API token</strong> above (valid up to one hour).
-        {:else}Terraform signs in with a token of the gate's issuer{#if entra} (locally, your <span class="mono">az login</span>: <span class="mono">{tokenCommand(info)}</span>){/if}; the provider documentation lists the supported sign-in methods.{/if}
-        To move records the gate already holds into a stack, open a zone and use Export Terraform.
+        {#if info.tokens_url}{@const p = parts('Terraform reads its token from {env}: get one with {button} above (valid up to one hour).')}{p[0]}<span class="mono">{TOKEN_ENV}</span>{p[1]}<strong>{t('Get an API token')}</strong>{p[2]}
+        {:else if entra}{@const p = parts("Terraform signs in with a token of the gate's issuer (locally, your {login}: {command}); the provider documentation lists the supported sign-in methods.")}{p[0]}<span class="mono">az login</span>{p[1]}<span class="mono">{tokenCommand(info)}</span>{p[2]}
+        {:else}{t("Terraform signs in with a token of the gate's issuer; the provider documentation lists the supported sign-in methods.")}{/if}
+        {t('To move records the gate already holds into a stack, open a zone and use Export Terraform.')}
       </p>
     {:else if tab === 'apps'}
       <ConnectedApps />
     {:else if tab === 'api'}
-      <p class="lead">The REST API under <span class="mono">/api/v1</span> is the same for every DNS provider and accepts bearer tokens. A change is planned first, then that exact plan is applied:</p>
+      {@const lead = parts('The REST API under {path} is the same for every DNS provider and accepts bearer tokens. A change is planned first, then that exact plan is applied:')}
+      {@const also = parts('Also {put} and {delete} for one record set, and {audit} for the journal.')}
+      <p class="lead">{lead[0]}<span class="mono">/api/v1</span>{lead[1]}</p>
       <HclBlock hcl={curlCommand(info, exampleZone)} filename="shell" download={false} />
       <p class="hint">
-        Also <span class="mono">PUT</span> and <span class="mono">DELETE /api/v1/zones/&lbrace;zone&rbrace;/rrsets/&lbrace;host&rbrace;/&lbrace;type&rbrace;</span> for one record set, and <span class="mono">/api/v1/audit</span> for the journal.
-        A plan is valid for a few minutes, for the identity that made it, and only while the zone is unchanged.
+        {also[0]}<span class="mono">PUT</span>{also[1]}<span class="mono">DELETE /api/v1/zones/&lbrace;zone&rbrace;/rrsets/&lbrace;host&rbrace;/&lbrace;type&rbrace;</span>{also[2]}<span class="mono">/api/v1/audit</span>{also[3]}
+        {t('A plan is valid for a few minutes, for the identity that made it, and only while the zone is unchanged.')}
       </p>
     {/if}
   </section>
 
   <details class="tech">
-    <summary>Technical details</summary>
+    <summary>{t('Technical details')}</summary>
     <dl class="facts">
-      <div><dt>Gate URL</dt><dd><CopyText text={info.base_url} label="gate URL" /></dd></div>
+      <div><dt>{t('Gate URL')}</dt><dd><CopyText text={info.base_url} label={t('gate URL')} /></dd></div>
       <div>
-        <dt>MCP endpoint</dt>
+        <dt>{t('MCP endpoint')}</dt>
         <dd>
-          {#if info.mcp.enabled}<CopyText text={info.mcp.url} label="MCP endpoint" />{/if}
+          {#if info.mcp.enabled}<CopyText text={info.mcp.url} label={t('MCP endpoint')} />{/if}
           <span class="state" class:off={!info.mcp.enabled} class:ro={info.mcp.enabled && !info.mcp.allow_writes}>{mcpState}</span>
         </dd>
       </div>
       {#if info.issuer}
         <div>
-          <dt>Sign-in</dt>
+          <dt>{t('Sign-in')}</dt>
           <dd>
-            {#if entra && info.issuer.tenant_id}Entra ID tenant <CopyText text={info.issuer.tenant_id} label="tenant id" />
-            {:else}<CopyText text={info.issuer.url} label="issuer URL" />{/if}
+            {#if entra && info.issuer.tenant_id}{t('Entra ID tenant')} <CopyText text={info.issuer.tenant_id} label={t('tenant id')} />
+            {:else}<CopyText text={info.issuer.url} label={t('issuer URL')} />{/if}
           </dd>
         </div>
         {#if entra && info.issuer.tenant_id}
-          <div><dt>Issuer</dt><dd><CopyText text={info.issuer.url} label="issuer URL" /></dd></div>
+          <div><dt>{t('Issuer')}</dt><dd><CopyText text={info.issuer.url} label={t('issuer URL')} /></dd></div>
         {/if}
       {/if}
       {#if info.client_id}
-        <div><dt>Application (client) id</dt><dd><CopyText text={info.client_id} label="client id" /></dd></div>
+        <div><dt>{t('Application (client) id')}</dt><dd><CopyText text={info.client_id} label={t('client id')} /></dd></div>
       {/if}
       {#if info.cli_scope}
-        <div><dt>Token scope</dt><dd><CopyText text={info.cli_scope} label="token scope" /></dd></div>
+        <div><dt>{t('Token scope')}</dt><dd><CopyText text={info.cli_scope} label={t('token scope')} /></dd></div>
       {/if}
       {#if info.claude_desktop_extension_url}
-        <div><dt>Extension download</dt><dd><CopyText text={info.claude_desktop_extension_url} label="extension URL" /></dd></div>
+        <div><dt>{t('Extension download')}</dt><dd><CopyText text={info.claude_desktop_extension_url} label={t('extension URL')} /></dd></div>
       {/if}
     </dl>
   </details>

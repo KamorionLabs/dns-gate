@@ -9,6 +9,7 @@
   import ActorChip from '../components/ActorChip.svelte';
   import RelTime from '../components/RelTime.svelte';
   import Icon from '../components/Icon.svelte';
+  import { t } from '../lib/i18n';
 
   const tabs = [
     { key: 'proposed', label: 'Awaiting review' },
@@ -51,41 +52,41 @@
   }
 </script>
 
-<PolicyFrame tab="proposals" title="Revisions of the managed policy">
+<PolicyFrame tab="proposals" title={t('Revisions of the managed policy')}>
   {#snippet children(p)}
-    <div class="tabs" role="tablist" aria-label="Revision status">
-      {#each tabs as t (t.key)}
-        <button role="tab" type="button" aria-selected={status === t.key} onclick={() => router.setParams({ status: t.key === 'proposed' ? undefined : t.key || 'all' })}>{t.label}</button>
+    <div class="tabs" role="tablist" aria-label={t('Revision status')}>
+      {#each tabs as tab (tab.key)}
+        <button role="tab" type="button" aria-selected={status === tab.key} onclick={() => router.setParams({ status: tab.key === 'proposed' ? undefined : tab.key || 'all' })}>{t(tab.label)}</button>
       {/each}
     </div>
 
     {#if error}
-      <div class="empty"><strong>Revisions could not be loaded</strong>{error}</div>
+      <div class="empty"><strong>{t('Revisions could not be loaded')}</strong>{error}</div>
     {:else if !list}
       <div class="skeleton bar"></div>
     {:else if list.length === 0}
-      <div class="empty"><strong>Nothing here</strong>{status === 'proposed' ? 'No revision is waiting for review.' : 'No revision with this status.'}</div>
+      <div class="empty"><strong>{t('Nothing here')}</strong>{status === 'proposed' ? t('No revision is waiting for review.') : t('No revision with this status.')}</div>
     {:else}
       <ol class="revs">
         {#each list as r (r.id)}
           <li class={r.status}>
-            <a class="cover" href={proposalHref(r.id)} aria-label="Open {r.id}"></a>
+            <a class="cover" href={proposalHref(r.id)} aria-label={t('Open {id}', { id: r.id })}></a>
             <div class="id">
               <span class="mono">{r.id}</span>
               <RevisionBadge status={r.status} stale={stale(r)} />
             </div>
-            <p class="comment">{r.comment ?? 'No comment'}</p>
+            <p class="comment">{r.comment ?? t('No comment')}</p>
             <div class="meta">
               <ActorChip actor={r.author} quiet />
               <RelTime iso={r.created_at} />
               {#if r.approvals?.length}
                 <span class="appr">
-                  {#each r.approvals as a, i (i)}<span class="dot {a.decision}" title="{a.decision} by {identityLabel(a.by).label}"></span>{/each}
-                  {r.approvals.length} decision{r.approvals.length > 1 ? 's' : ''}
+                  {#each r.approvals as a, i (i)}<span class="dot {a.decision}" title={t('{decision} by {who}', { decision: t(a.decision), who: identityLabel(a.by).label })}></span>{/each}
+                  {t(r.approvals.length > 1 ? '{n} decisions' : '{n} decision', { n: r.approvals.length })}
                 </span>
               {/if}
               {#if r.status === 'superseded' && p.me.can_propose && p.settings.editable}
-                <button class="btn quiet roll" type="button" disabled={busy === r.id} onclick={() => rollback(r.id)}><Icon name="undo" size={14} />Roll back to this</button>
+                <button class="btn quiet roll" type="button" disabled={busy === r.id} onclick={() => rollback(r.id)}><Icon name="undo" size={14} />{t('Roll back to this')}</button>
               {/if}
             </div>
           </li>

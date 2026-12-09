@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   // Modal side panel (native <dialog>) shared by record, adoption and export panels.
   let { title, onclose, width = 560, head, children }: { title: string; onclose: () => void; width?: number; head?: Snippet; children: Snippet } = $props();
@@ -18,7 +19,7 @@
   <div class="panel" bind:this={panel} tabindex="-1">
     <header>
       <div class="t">{#if head}{@render head()}{:else}<h2>{title}</h2>{/if}</div>
-      <button class="btn quiet icon" type="button" aria-label="Close" onclick={onclose}><Icon name="x" /></button>
+      <button class="btn quiet icon" type="button" aria-label={t('Close')} onclick={onclose}><Icon name="x" /></button>
     </header>
     <div class="scroll">{@render children()}</div>
   </div>

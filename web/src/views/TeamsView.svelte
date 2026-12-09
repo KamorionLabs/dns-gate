@@ -7,6 +7,7 @@
   import TeamsNav from '../components/teams/TeamsNav.svelte';
   import TeamKindBadge from '../components/teams/TeamKindBadge.svelte';
   import Icon from '../components/Icon.svelte';
+  import { num, t } from '../lib/i18n';
 
   let list = $state<TeamList | null>(null);
   let me = $state<Me | null>(null);
@@ -31,12 +32,12 @@
 </script>
 
 <header class="head">
-  <p class="eyebrow">Teams</p>
-  <h1>Who owns the record sets</h1>
+  <p class="eyebrow">{t('Teams')}</p>
+  <h1>{t('Who owns the record sets')}</h1>
   <p class="meta">
-    Every record set written or adopted through the gate belongs to a team, and only its members change it.
+    {t('Every record set written or adopted through the gate belongs to a team, and only its members change it.')}
     {#if list}
-      {list.strict ? 'Teams are declared in the policy.' : 'The policy has no teams block yet: the teams it names are declared on their own.'}
+      {list.strict ? t('Teams are declared in the policy.') : t('The policy has no teams block yet: the teams it names are declared on their own.')}
     {/if}
   </p>
 </header>
@@ -44,53 +45,53 @@
 <TeamsNav active="teams" />
 
 {#if error}
-  <div class="empty"><strong>Teams could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('Teams could not be loaded')}</strong>{error}</div>
 {:else}
   <div class="toolbar">
     <label class="field search">
       <Icon name="search" size={14} />
-      <span class="sr-only">Search teams</span>
-      <input type="search" placeholder="Team, description, role" value={router.params.get('q') ?? ''} oninput={(e) => router.setParams({ q: e.currentTarget.value || undefined })} />
+      <span class="sr-only">{t('Search teams')}</span>
+      <input type="search" placeholder={t('Team, description, role')} value={router.params.get('q') ?? ''} oninput={(e) => router.setParams({ q: e.currentTarget.value || undefined })} />
     </label>
     {#if me?.teams.length}
       <label class="check">
         <input type="checkbox" checked={mineOnly} onchange={(e) => router.setParams({ mine: e.currentTarget.checked ? '1' : undefined })} />
-        My teams only
+        {t('My teams only')}
       </label>
     {/if}
-    {#if list}<span class="sum dim"><span class="num">{list.teams.length}</span> teams · <span class="num">{total.toLocaleString('en')}</span> record sets owned in the zones you can read</span>{/if}
+    {#if list}<span class="sum dim"><span class="num">{list.teams.length}</span> {t('teams')} · <span class="num">{num(total)}</span> {t('record sets owned in the zones you can read')}</span>{/if}
   </div>
 
   {#if !list}
     <div class="skeleton bar"></div>
   {:else if shown.length === 0}
-    <div class="empty"><strong>No team matches</strong>{mineOnly ? 'You are not a member of a team matching this search.' : 'Try another search.'}</div>
+    <div class="empty"><strong>{t('No team matches')}</strong>{mineOnly ? t('You are not a member of a team matching this search.') : t('Try another search.')}</div>
   {:else}
     <ol class="teams">
-      {#each shown as t (t.kind + t.name + (t.issuer ?? ''))}
-        {@const mine = !!me?.teams.includes(t.name)}
-        <li class={t.kind} class:mine>
-          {#if linkable(t.name)}<a class="cover" href={teamHref(t.name)} aria-label="Open team {t.name}"></a>{/if}
+      {#each shown as tm (tm.kind + tm.name + (tm.issuer ?? ''))}
+        {@const mine = !!me?.teams.includes(tm.name)}
+        <li class={tm.kind} class:mine>
+          {#if linkable(tm.name)}<a class="cover" href={teamHref(tm.name)} aria-label={t('Open team {name}', { name: tm.name })}></a>{/if}
           <div class="ident">
-            <h2 class="mono">{t.kind === 'family' && t.family ? teamLabel(t.name, t.family) : t.name}</h2>
-            <TeamKindBadge kind={t.kind} />
-            {#if mine}<span class="yours" title="You are a member of this team">{me?.default_team === t.name ? 'Your default team' : 'Your team'}</span>{/if}
+            <h2 class="mono">{tm.kind === 'family' && tm.family ? teamLabel(tm.name, tm.family) : tm.name}</h2>
+            <TeamKindBadge kind={tm.kind} />
+            {#if mine}<span class="yours" title={t('You are a member of this team')}>{me?.default_team === tm.name ? t('Your default team') : t('Your team')}</span>{/if}
           </div>
-          <p class="desc">{t.description || teamOrigin(t)}</p>
+          <p class="desc">{tm.description || teamOrigin(tm)}</p>
           <div class="meta">
-            {#if t.description}<span>{teamOrigin(t)}</span>{/if}
-            {#if t.roles.length}
-              <span class="roles">{#each t.roles as r (r)}<span class="tag mono">{r}</span>{/each}</span>
+            {#if tm.description}<span>{teamOrigin(tm)}</span>{/if}
+            {#if tm.roles.length}
+              <span class="roles">{#each tm.roles as r (r)}<span class="tag mono">{r}</span>{/each}</span>
             {:else}
-              <span class="dim">No role</span>
+              <span class="dim">{t('No role')}</span>
             {/if}
-            {#if t.virtual_keys?.length}<span class="dim">{t.virtual_keys.length} API key{t.virtual_keys.length === 1 ? '' : 's'}</span>{/if}
+            {#if tm.virtual_keys?.length}<span class="dim">{t(tm.virtual_keys.length === 1 ? '{n} API key' : '{n} API keys', { n: tm.virtual_keys.length })}</span>{/if}
           </div>
           <div class="owned">
-            {#if t.rrsets}<span class="num big">{t.rrsets.toLocaleString('en')}</span><span class="dim">record set{t.rrsets === 1 ? '' : 's'}</span>
-            {:else}<span class="dim">No record set</span>{/if}
+            {#if tm.rrsets}<span class="num big">{num(tm.rrsets)}</span><span class="dim">{tm.rrsets === 1 ? t('record set') : t('record sets')}</span>
+            {:else}<span class="dim">{t('No record set')}</span>{/if}
           </div>
-          {#if t.warning}<p class="warn"><Icon name="alert" size={13} />{t.warning}</p>{/if}
+          {#if tm.warning}<p class="warn"><Icon name="alert" size={13} />{tm.warning}</p>{/if}
         </li>
       {/each}
     </ol>

@@ -15,6 +15,7 @@
   import CopyText from './CopyText.svelte';
   import HclBlock from './HclBlock.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -62,7 +63,7 @@
 
   const key = (c: { host: string; type: string }) => `${c.host}/${c.type}`;
   /** Short type for the narrow column: a URL forward reads "Forward". */
-  const shortType = (t: string) => (isForward({ type: t }) ? 'Forward' : t);
+  const shortType = (ty: string) => (isForward({ type: ty }) ? t('Forward') : ty);
   /** What a candidate holds: its values, the target of an alias, or the redirect of a forward. */
   const content = (c: AdoptCandidate) =>
     c.forward ? forwardText(c.forward) : c.alias ? `alias → ${c.alias.target}` : (c.values ?? []).join('  ');
@@ -157,24 +158,24 @@
   }
 </script>
 
-<SidePanel title="Adopt record sets" {onclose} width={640}>
+<SidePanel title={t('Adopt record sets')} {onclose} width={640}>
   {#snippet head()}
-    <p class="eyebrow">Adopt into the gate</p>
+    <p class="eyebrow">{t('Adopt into the gate')}</p>
     <h2 class="mono">{zone}</h2>
   {/snippet}
 
   {#if phase === 'forbidden'}
     <div class="notice">
       <Icon name="lock" size={16} />
-      <div><b>You cannot adopt record sets in this zone.</b> Adoption needs the dns.record.adopt action; ask a policy administrator, or check in the policy simulator.</div>
+      <div><b>{t('You cannot adopt record sets in this zone.')}</b> {t('Adoption needs the dns.record.adopt action; ask a policy administrator, or check in the policy simulator.')}</div>
     </div>
   {:else if phase === 'done' && result}
     <section class="done">
       <div class="donehead">
         <span class="mark"><Seal status="managed" size={26} /></span>
         <div>
-          <p class="big">{result.adopted.length} record set{result.adopted.length > 1 ? 's' : ''} now managed by the gate</p>
-          <p class="dim">Owner team <b>{result.owner}</b> · request <CopyText text={result.request_id} label="request id" /> · <a href={journalHref({ zone })}>journal</a></p>
+          <p class="big">{t(result.adopted.length > 1 ? '{n} record sets now managed by the gate' : '{n} record set now managed by the gate', { n: result.adopted.length })}</p>
+          <p class="dim">{t('Owner team')} <b>{result.owner}</b> · {t('request')} <CopyText text={result.request_id} label={t('request id')} /> · <a href={journalHref({ zone })}>{t('journal')}</a></p>
         </div>
       </div>
       <ul class="cands">
@@ -182,39 +183,39 @@
       </ul>
     </section>
     <section class="tf">
-      <h3>Manage them with Terraform</h3>
-      <p class="dim">Paste into your stack, the first plan should be empty: the import blocks bind the existing record sets, nothing is created or changed.</p>
+      <h3>{t('Manage them with Terraform')}</h3>
+      <p class="dim">{t('Paste into your stack, the first plan should be empty: the import blocks bind the existing record sets, nothing is created or changed.')}</p>
       {#if hcl}<HclBlock {hcl} filename="{zone.replaceAll('.', '_')}_{result.owner}.tf" />
       {:else if hclError}<p class="fail">{hclError}</p>
       {:else}<div class="skeleton line"></div>{/if}
     </section>
   {:else}
     <section class="scope">
-      <div class="seg" role="tablist" aria-label="What to adopt">
-        <button role="tab" type="button" aria-selected={mode === 'selection'} disabled={!selected.length} onclick={() => (mode = 'selection')}>Selected ({selected.length})</button>
-        <button role="tab" type="button" aria-selected={mode === 'filter'} onclick={() => (mode = 'filter')}>By filter</button>
+      <div class="seg" role="tablist" aria-label={t('What to adopt')}>
+        <button role="tab" type="button" aria-selected={mode === 'selection'} disabled={!selected.length} onclick={() => (mode = 'selection')}>{t('Selected ({n})', { n: selected.length })}</button>
+        <button role="tab" type="button" aria-selected={mode === 'filter'} onclick={() => (mode = 'filter')}>{t('By filter')}</button>
       </div>
       {#if mode === 'filter'}
         <div class="filter">
-          <div><span class="lbl">Hosts <span class="dim">(globs: * one label, ** several, @ apex)</span></span><ChipsInput bind:values={hosts} label="Hosts" placeholder="*.legacy, vpn" /></div>
-          <div><span class="lbl">Types <span class="dim">(none = any)</span></span><ToggleChips options={typeOptions} bind:values={types} label="Types" /></div>
-          <button class="btn" type="button" onclick={runPreview}><Icon name="filter" size={14} />Preview this filter</button>
+          <div><span class="lbl">{t('Hosts')} <span class="dim">{t('(globs: * one label, ** several, @ apex)')}</span></span><ChipsInput bind:values={hosts} label={t('Hosts')} placeholder="*.legacy, vpn" /></div>
+          <div><span class="lbl">{t('Types')} <span class="dim">{t('(none = any)')}</span></span><ToggleChips options={typeOptions} bind:values={types} label={t('Types')} /></div>
+          <button class="btn" type="button" onclick={runPreview}><Icon name="filter" size={14} />{t('Preview this filter')}</button>
         </div>
       {/if}
       <label class="owner">
-        <span class="lbl">Owner team</span>
+        <span class="lbl">{t('Owner team')}</span>
         {#if teams.length > 1}
-          <span class="field"><select bind:value={owner}>{#each teams as t (t)}<option value={t}>{t}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span>
-        {:else}<b>{owner || 'your team'}</b>{/if}
-        <span class="dim">Only this team will be able to change them through the gate.</span>
+          <span class="field"><select bind:value={owner}>{#each teams as tm (tm)}<option value={tm}>{tm}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span>
+        {:else}<b>{owner || t('your team')}</b>{/if}
+        <span class="dim">{t('Only this team will be able to change them through the gate.')}</span>
       </label>
     </section>
 
     {#if conflict}
       <div class="notice warn" role="alert">
         <Icon name="alert" size={16} />
-        <div><b>The zone changed since the preview.</b> Nothing was adopted. Review the record sets again before confirming.</div>
-        <button class="btn" type="button" onclick={reviewAgain}>Review again</button>
+        <div><b>{t('The zone changed since the preview.')}</b> {t('Nothing was adopted. Review the record sets again before confirming.')}</div>
+        <button class="btn" type="button" onclick={reviewAgain}>{t('Review again')}</button>
       </div>
     {/if}
 
@@ -224,14 +225,14 @@
       <p class="fail">{error}</p>
     {:else if preview}
       <section>
-        <h3>Will be adopted <span class="num count">{chosen.length}</span></h3>
+        <h3>{t('Will be adopted')} <span class="num count">{chosen.length}</span></h3>
         {#if adoptable.length === 0}
-          <p class="dim">Nothing in this selection can be adopted.</p>
+          <p class="dim">{t('Nothing in this selection can be adopted.')}</p>
         {:else}
           <ul class="cands">
             {#each adoptable as c (key(c))}
               <li class="ok" class:off={excluded.includes(key(c))}>
-                <input type="checkbox" checked={!excluded.includes(key(c))} onchange={() => toggle(c)} aria-label="Adopt {c.host} {c.type}" />
+                <input type="checkbox" checked={!excluded.includes(key(c))} onchange={() => toggle(c)} aria-label={t('Adopt {host} {type}', { host: c.host, type: c.type })} />
                 <Host host={c.host} {zone} showZone={false} />
                 <span class="type mono">{shortType(c.type)}</span>
                 <span class="vals mono" title={c.forward?.title ? `${content(c)} (${c.forward.title})` : content(c)}>{content(c)}</span>
@@ -243,7 +244,7 @@
       </section>
       {#if blocked.length}
         <section>
-          <h3>Cannot be adopted <span class="num count">{blocked.length}</span></h3>
+          <h3>{t('Cannot be adopted')} <span class="num count">{blocked.length}</span></h3>
           <ul class="cands">
             {#each blocked as c (key(c))}
               <li class="no">
@@ -259,16 +260,16 @@
 
       <section class="confirm">
         <label>
-          <span class="lbl">Why <span class="req">required</span></span>
-          <textarea class="in" rows="3" bind:value={comment} class:invalid={commentError} placeholder="e.g. Bring the VPN and CRM records under the infra stack"></textarea>
+          <span class="lbl">{t('Why')} <span class="req">{t('required')}</span></span>
+          <textarea class="in" rows="3" bind:value={comment} class:invalid={commentError} placeholder={t('e.g. Bring the VPN and CRM records under the infra stack')}></textarea>
         </label>
-        {#if commentError}<p class="fail">Explain why: it goes to the journal with the adoption.</p>{/if}
+        {#if commentError}<p class="fail">{t('Explain why: it goes to the journal with the adoption.')}</p>{/if}
         {#if error}<p class="fail">{error}</p>{/if}
         <button class="btn primary" type="button" disabled={!chosen.length || phase === 'applying' || conflict} onclick={apply}>
           <Seal status="managed" size={14} />
-          {phase === 'applying' ? 'Adopting…' : `Adopt ${chosen.length} record set${chosen.length === 1 ? '' : 's'} for ${owner}`}
+          {phase === 'applying' ? t('Adopting…') : t(chosen.length === 1 ? 'Adopt {n} record set for {team}' : 'Adopt {n} record sets for {team}', { n: chosen.length, team: owner })}
         </button>
-        <p class="dim small">All or nothing: if any of them changed since this preview, nothing is adopted. Their content is not modified.</p>
+        <p class="dim small">{t('All or nothing: if any of them changed since this preview, nothing is adopted. Their content is not modified.')}</p>
       </section>
     {/if}
   {/if}

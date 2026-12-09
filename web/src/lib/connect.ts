@@ -1,5 +1,6 @@
 // Snippets of the Connect page, built from GET /api/v1/connect.
 import type { Connect } from './types';
+import { t } from './i18n';
 
 /** Same-origin path of the Claude Desktop extension download (session cookie). */
 export const CLAUDE_DESKTOP_EXTENSION_PATH = '/api/v1/connect/claude-desktop.mcpb';
@@ -7,12 +8,12 @@ export const CLAUDE_DESKTOP_EXTENSION_PATH = '/api/v1/connect/claude-desktop.mcp
 export const TOKEN_COMMAND_PLACEHOLDER = '<command printing an access token>';
 
 const entra = (c: Connect) => c.issuer?.kind === 'entra';
-const scope = (c: Connect) => c.cli_scope || '<scope of the gate application>';
+const scope = (c: Connect) => c.cli_scope || t('<scope of the gate application>');
 const tenant = (c: Connect) => c.issuer?.tenant_id || '<tenant-id>';
 
 /** Shell command printing an access token for the gate on stdout. */
 export function tokenCommand(c: Connect): string {
-  return entra(c) ? `az account get-access-token --scope ${scope(c)} --query accessToken -o tsv` : TOKEN_COMMAND_PLACEHOLDER;
+  return entra(c) ? `az account get-access-token --scope ${scope(c)} --query accessToken -o tsv` : t(TOKEN_COMMAND_PLACEHOLDER);
 }
 
 export function loginCommand(c: Connect): string {
@@ -37,7 +38,7 @@ export function desktopConfig(c: Connect): string {
   const server = {
     command: 'npx',
     args: ['-y', 'mcp-remote', c.mcp.url, '--header', 'Authorization:${AUTH_HEADER}'],
-    env: { AUTH_HEADER: 'Bearer <paste the access token here>' },
+    env: { AUTH_HEADER: 'Bearer ' + t('<paste the access token here>') },
   };
   return JSON.stringify({ mcpServers: { 'dns-gate': server } }, null, 2) + '\n';
 }
@@ -101,7 +102,7 @@ export const TOKEN_ENV = 'DNSGATE_TOKEN';
 
 /** Where a script gets its token: the Azure CLI with Entra, the console's "Get an API token" otherwise. */
 export function tokenLine(c: Connect): string {
-  if (!entra(c) && c.tokens_url) return `TOKEN='<paste the token from "Get an API token">'`;
+  if (!entra(c) && c.tokens_url) return `TOKEN='${t('<paste the token from "Get an API token">')}'`;
   return `TOKEN=$(${tokenCommand(c)})`;
 }
 

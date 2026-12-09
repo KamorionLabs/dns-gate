@@ -6,6 +6,7 @@
   import TransferItem from '../components/teams/TransferItem.svelte';
   import { renameRule, transferRule } from '../lib/teams';
   import { inbox } from '../lib/inbox.svelte';
+  import { t } from '../lib/i18n';
 
   const tabs: { key: TransferStatus | ''; label: string }[] = [
     { key: 'proposed', label: 'Waiting for approval' },
@@ -63,19 +64,21 @@
 </script>
 
 <header class="head">
-  <p class="eyebrow">Teams</p>
-  <h1>Ownership transfers</h1>
+  <p class="eyebrow">{t('Teams')}</p>
+  <h1>{t('Ownership transfers')}</h1>
   <p class="meta">
     {#if inbox.secondApprover === false}
-      Moving record sets to another team is asked for, then approved by someone, the requester included, who for every record set of the request may
-      write it through the roles of the owner team or holds dns.ownership.approve on it. The gate does not require a second approver: whoever asks
-      may apply it at once, and the journal keeps both steps. A team rename needs {renameRule(false)}.
+      {t(
+        'Moving record sets to another team is asked for, then approved by someone, the requester included, who for every record set of the request may write it through the roles of the owner team or holds dns.ownership.approve on it. The gate does not require a second approver: whoever asks may apply it at once, and the journal keeps both steps. A team rename needs {rule}.',
+        { rule: renameRule(false) },
+      )}
     {:else if inbox.secondApprover}
-      Moving record sets to another team takes two people: someone asks, then another person approves who, for every record set of the request, may
-      write it through the roles of the owner team or holds dns.ownership.approve on it. Nobody approves their own request, even under another
-      identity, and only people approve, not pipelines. A team rename needs {renameRule(true)}.
+      {t(
+        'Moving record sets to another team takes two people: someone asks, then another person approves who, for every record set of the request, may write it through the roles of the owner team or holds dns.ownership.approve on it. Nobody approves their own request, even under another identity, and only people approve, not pipelines. A team rename needs {rule}.',
+        { rule: renameRule(true) },
+      )}
     {:else}
-      Moving record sets to another team is asked for, then approved by {transferRule('')}. A team rename needs {renameRule()}.
+      {t('Moving record sets to another team is asked for, then approved by {who}. A team rename needs {rule}.', { who: transferRule(''), rule: renameRule() })}
     {/if}
   </p>
 </header>
@@ -83,33 +86,33 @@
 <TeamsNav active="transfers" />
 
 <div class="toolbar">
-  <div class="tabs" role="tablist" aria-label="Transfer status">
-    {#each tabs as t (t.key)}
-      <button role="tab" type="button" aria-selected={status === t.key} onclick={() => router.setParams({ status: t.key === 'proposed' ? undefined : t.key || 'all' })}>{t.label}</button>
+  <div class="tabs" role="tablist" aria-label={t('Transfer status')}>
+    {#each tabs as tab (tab.key)}
+      <button role="tab" type="button" aria-selected={status === tab.key} onclick={() => router.setParams({ status: tab.key === 'proposed' ? undefined : tab.key || 'all' })}>{t(tab.label)}</button>
     {/each}
   </div>
   {#if zone}
-    <span class="zf">Zone <span class="mono">{zone}</span> <button class="btn quiet small" type="button" onclick={() => router.setParams({ zone: undefined })}>Show every zone</button></span>
+    <span class="zf">{t('Zone')} <span class="mono">{zone}</span> <button class="btn quiet small" type="button" onclick={() => router.setParams({ zone: undefined })}>{t('Show every zone')}</button></span>
   {/if}
 </div>
 
 {#if error}
-  <div class="empty"><strong>Transfers could not be loaded</strong>{error}</div>
+  <div class="empty"><strong>{t('Transfers could not be loaded')}</strong>{error}</div>
 {:else if !list}
   <div class="skeleton bar"></div>
 {:else if list.length === 0}
   <div class="empty">
-    <strong>Nothing here</strong>
-    {status === 'proposed' ? 'No transfer is waiting for approval. Ask for one from a zone: select record sets of a team, then Transfer.' : 'No transfer with this status.'}
+    <strong>{t('Nothing here')}</strong>
+    {status === 'proposed' ? t('No transfer is waiting for approval. Ask for one from a zone: select record sets of a team, then Transfer.') : t('No transfer with this status.')}
   </div>
 {:else}
   {#if status === 'proposed'}
-    <p class="lead">{mine ? `${mine} waiting for your decision.` : 'None of them waits for your decision.'}</p>
+    <p class="lead">{mine ? t('{n} waiting for your decision.', { n: mine }) : t('None of them waits for your decision.')}</p>
   {/if}
   <ol class="list">
     {#each shown as t (t.id)}<TransferItem {t} {me} />{/each}
   </ol>
-  {#if next}<button class="btn more" type="button" disabled={more} onclick={loadMore}>{more ? 'Loading…' : 'Show older transfers'}</button>{/if}
+  {#if next}<button class="btn more" type="button" disabled={more} onclick={loadMore}>{more ? t('Loading…') : t('Show older transfers')}</button>{/if}
 {/if}
 
 <style>

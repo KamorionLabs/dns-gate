@@ -27,3 +27,24 @@ export function applyTheme(t: Theme, persist = false) {
     // storage unavailable (private mode): theme still applies for this page
   }
 }
+
+export type Brand = 'ledger' | 'kamorion';
+const BRAND_KEY = 'dns-gate.brand';
+
+/** Look of the instance (ui.theme); remembered so the next load starts in it. */
+export function initialBrand(): Brand {
+  try {
+    return localStorage.getItem(BRAND_KEY) === 'kamorion' ? 'kamorion' : 'ledger';
+  } catch {
+    return 'ledger';
+  }
+}
+
+export function applyBrand(b: Brand) {
+  document.documentElement.dataset.brand = b;
+  try {
+    localStorage.setItem(BRAND_KEY, b);
+  } catch {
+    // storage unavailable: the look still applies to this page
+  }
+}

@@ -3,6 +3,7 @@
 // The map is reactive: rights derived from it update once a folder is known.
 import { SvelteMap } from 'svelte/reactivity';
 import { folderMatch, zoneMatch } from './glob';
+import { t } from './i18n';
 
 const known = new SvelteMap<string, string>();
 
@@ -56,8 +57,8 @@ export function folderOptions(zones: { folder?: string }[]): string[] {
 
 /** Label of a folder glob in the filter. */
 export function folderLabel(glob: string): string {
-  if (glob === '/') return '/ (no folder)';
-  if (glob === '/**') return '/** (every folder)';
-  if (glob.endsWith('/**')) return `${glob} (below ${glob.slice(0, -3)})`;
+  if (glob === '/') return t('/ (no folder)');
+  if (glob === '/**') return t('/** (every folder)');
+  if (glob.endsWith('/**')) return t('{glob} (below {folder})', { glob, folder: glob.slice(0, -3) });
   return glob;
 }

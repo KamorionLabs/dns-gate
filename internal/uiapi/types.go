@@ -43,6 +43,16 @@ type Me struct {
 	// its rights, and Permissions are then clipped to them.
 	Client *MeClient `json:"client,omitempty"`
 	Scopes []string  `json:"scopes,omitempty"`
+	// UI is how this instance presents the console (ui.locale, ui.theme,
+	// ui.instance_name of the configuration).
+	UI MeUI `json:"ui"`
+}
+
+// MeUI carries the console settings of the instance.
+type MeUI struct {
+	Locale       string `json:"locale"`
+	Theme        string `json:"theme"`
+	InstanceName string `json:"instance_name,omitempty"`
 }
 
 // MeClient is the delegated client of the caller.

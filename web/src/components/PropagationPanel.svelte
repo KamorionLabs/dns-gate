@@ -5,6 +5,7 @@
   import { POLL_FOR_MS, POLL_MS, expectedLine, groupAnswers, keepPolling, placeLine, statusHelp, statusText, summaryLine } from '../lib/propagation';
   import { ttl as fmtTTL } from '../lib/format';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -93,15 +94,15 @@
 <div class="prop" aria-busy={busy}>
   {#if !result && !running && !error}
     <div class="intro">
-      <p class="dim">Asks the name servers of the zone and public resolvers around the world whether they already answer this content.</p>
-      <button class="btn" type="button" onclick={start}><Icon name="search" size={14} />Check propagation</button>
+      <p class="dim">{t('Asks the name servers of the zone and public resolvers around the world whether they already answer this content.')}</p>
+      <button class="btn" type="button" onclick={start}><Icon name="search" size={14} />{t('Check propagation')}</button>
     </div>
   {:else}
     <div class="head">
       {#if result}
         <div class="sum">
           <p class="line"><b class="num">{summaryLine(result)}</b></p>
-          <div class="meter" role="img" aria-label="{result.summary.match} of {answered} servers up to date">
+          <div class="meter" role="img" aria-label={t('{match} of {answered} servers up to date', { match: result.summary.match, answered })}>
             <span class="seg match" style:width="{pct(result.summary.match)}%"></span>
             <span class="seg stale" style:width="{pct(result.summary.stale)}%"></span>
             <span class="seg missing" style:width="{pct(result.summary.missing)}%"></span>
@@ -113,25 +114,25 @@
         <div class="sum"><div class="skeleton line"></div></div>
       {/if}
       {#if running}
-        <button class="btn quiet small" type="button" onclick={stop}>Stop</button>
+        <button class="btn quiet small" type="button" onclick={stop}>{t('Stop')}</button>
       {:else}
-        <button class="btn small" type="button" onclick={start}>Check again</button>
+        <button class="btn small" type="button" onclick={start}>{t('Check again')}</button>
       {/if}
     </div>
 
     <p class="state {phase}" role="status">
       {#if phase === 'done'}
-        <Icon name="check" size={13} /> Every server that answered has the new content.
+        <Icon name="check" size={13} /> {t('Every server that answered has the new content.')}
       {:else if phase === 'running'}
-        <span class="pulse" aria-hidden="true"></span> Checking every {POLL_MS / 1000} s, for up to {POLL_FOR_MS / 60_000} min.
+        <span class="pulse" aria-hidden="true"></span> {t('Checking every {s} s, for up to {m} min.', { s: POLL_MS / 1000, m: POLL_FOR_MS / 60_000 })}
       {:else if phase === 'stopped'}
-        <Icon name="clock" size={13} /> Stopped.
-        {#if result && result.summary.max_ttl_left > 0}Old answers expire within {fmtTTL(result.summary.max_ttl_left)} at the latest.{/if}
+        <Icon name="clock" size={13} /> {t('Stopped.')}
+        {#if result && result.summary.max_ttl_left > 0}{t('Old answers expire within {ttl} at the latest.', { ttl: fmtTTL(result.summary.max_ttl_left) })}{/if}
       {:else}
-        Asking the servers…
+        {t('Asking the servers…')}
       {/if}
       {#if phase === 'running' && result && result.summary.max_ttl_left > 0}
-        <span class="dim">Old answers expire within {fmtTTL(result.summary.max_ttl_left)} at the latest.</span>
+        <span class="dim">{t('Old answers expire within {ttl} at the latest.', { ttl: fmtTTL(result.summary.max_ttl_left) })}</span>
       {/if}
     </p>
 
@@ -140,27 +141,27 @@
     {/if}
 
     {#if result}
-      <p class="expected"><span class="eyebrow">Expected</span> <span class:mono={result.expected.exists}>{expectedLine(result)}</span></p>
+      <p class="expected"><span class="eyebrow">{t('Expected')}</span> <span class:mono={result.expected.exists}>{expectedLine(result)}</span></p>
       {#each groups as g (g.key)}
         <section class="group">
           <h4 class="eyebrow">{g.label}{#if g.note}<span class="note">{g.note}</span>{/if}</h4>
           <ul>
             {#each g.answers as a (a.kind + a.name + a.address)}
               <li class="row {a.status}">
-                <span class="dot" title={statusHelp[a.status]} aria-hidden="true"></span>
+                <span class="dot" title={t(statusHelp[a.status])} aria-hidden="true"></span>
                 <span class="who">
                   <span class="name">{a.name}</span>
                   {#if placeLine(a)}<span class="dim small">{placeLine(a)}</span>{/if}
-                  {#if a.filtering}<span class="dim small" title="Blocks some names by policy: a negative answer may be a filter decision.">filtering</span>{/if}
+                  {#if a.filtering}<span class="dim small" title={t('Blocks some names by policy: a negative answer may be a filter decision.')}>{t('filtering')}</span>{/if}
                 </span>
-                <span class="st" title={statusHelp[a.status]}>{statusText[a.status]}</span>
+                <span class="st" title={t(statusHelp[a.status])}>{t(statusText[a.status])}</span>
                 <span class="what mono" title={a.address}>
-                  {#if a.status === 'error' || (a.status === 'indeterminate' && !a.values.length)}{a.error ?? a.rcode ?? 'no answer'}
+                  {#if a.status === 'error' || (a.status === 'indeterminate' && !a.values.length)}{a.error ?? a.rcode ?? t('no answer')}
                   {:else if a.values.length}{#if a.cnames?.length}<span class="dim">→ {a.cnames.join(' → ')} · </span>{/if}{a.values.join(', ')}{#if a.truncated}<span class="dim"> …</span>{/if}
-                  {:else}{a.rcode === 'NXDOMAIN' ? 'NXDOMAIN' : 'no record'}{/if}
+                  {:else}{a.rcode === 'NXDOMAIN' ? 'NXDOMAIN' : t('no record')}{/if}
                 </span>
                 <span class="meta dim small num">
-                  {#if a.ttl_left !== undefined}<span title="Time this answer stays cached">TTL {fmtTTL(a.ttl_left)}</span>{/if}
+                  {#if a.ttl_left !== undefined}<span title={t('Time this answer stays cached')}>TTL {fmtTTL(a.ttl_left)}</span>{/if}
                   {#if a.status !== 'error' || a.latency_ms}<span>{a.latency_ms} ms{#if a.tcp} · TCP{/if}</span>{/if}
                 </span>
               </li>
@@ -169,8 +170,8 @@
         </section>
       {/each}
       <p class="dim small">
-        Public resolvers keep an answer until its TTL runs out; anycast ones answer from their site nearest to the gate. Checked
-        {new Date(result.checked_at).toLocaleTimeString()}{#if result.cached} (cached){/if}.
+        {t('Public resolvers keep an answer until its TTL runs out; anycast ones answer from their site nearest to the gate.')}
+        {t('Checked {time}', { time: new Date(result.checked_at).toLocaleTimeString() })}{#if result.cached} {t('(cached)')}{/if}.
       </p>
     {/if}
   {/if}
