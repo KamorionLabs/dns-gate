@@ -118,7 +118,8 @@
     </div>
   {/if}
 
-  {#if entry.reason}
+  <!-- A drift is not a failure: its chip and status pill already say it. -->
+  {#if entry.reason && !drift}
     <p class="reason box"><span class="mono">{entry.reason}</span> {reasonLabel(entry.reason)}</p>
   {/if}
   {#if revertError}<p class="reason box" role="alert">{revertError}</p>{/if}
