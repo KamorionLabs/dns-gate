@@ -3,7 +3,7 @@
   import { policyState, forbidden } from '../../lib/policy.svelte';
   import { policyHref, proposalHref } from '../../lib/router.svelte';
   import { exportURL } from '../../lib/api';
-  import { audiencesOf, type Audience } from '../../lib/audience';
+  import { audiencesOf, inZone, type Audience } from '../../lib/audience';
   import { rolesOf } from '../../lib/access';
   import { roleRights } from './roleRights';
   import KebabMenu from '../KebabMenu.svelte';
@@ -25,8 +25,8 @@
   let sel = $state('');
   const cur = $derived(rights && (sel === COMPARE || rights.names.includes(sel)) ? sel : (rights?.names[0] ?? ''));
 
-  // Audience whose removal waits for an inline confirmation.
-  let removing = $state<string | null>(null);
+  // Member action that waits for an inline explanation before the draft opens.
+  let pending = $state<{ id: string; kind: 'role' | 'zones' | 'remove' } | null>(null);
 
   function lockHint(p: EffectivePolicy): string | undefined {
     if (!p.settings.editable) return t('Managed layer disabled: the policy comes from the configuration file only.');
@@ -38,8 +38,14 @@
     if (a.layers.includes('managed')) return undefined;
     return a.layers.includes('delegated')
       ? t('Set by a delegation: changed by its owner, not through revisions')
-      : t('Set in the configuration file: changed through Git and a redeploy');
+      : t('Configuration file');
   }
+
+  // Bound in the configuration file only: changed through Git, explained once above the table.
+  const fromFile = (a: Audience) => !a.layers.includes('managed') && !a.layers.includes('delegated');
+
+  /** Managed zones the member cannot reach yet. */
+  const unreached = (p: EffectivePolicy, a: Audience) => (p.base.zones ?? []).filter((z) => !inZone(a, z));
 
   // A revision only removes managed bindings: one also bound elsewhere would keep its access.
   function removeHint(a: Audience): string | undefined {
@@ -51,36 +57,50 @@
     const lock = lockHint(p);
     const fixed = lock ?? layerHint(a);
     const gone = lock ?? removeHint(a);
-    const edit = policyHref('edit');
+    const ask = (kind: 'role' | 'zones' | 'remove') => () => (pending = { id: a.id, kind });
+    // The editor has no prefill: each item first says what to do in the draft.
+    // Opening zones only helps a member that misses some, and is not bound by the file alone.
+    const open = !fromFile(a) && unreached(p, a).length > 0;
     return [
-      { label: t('Change role'), href: edit, disabled: !!fixed, hint: fixed },
-      // A managed binding can open zones to any group, whatever layer binds it today.
-      { label: t('Open zones'), href: edit, disabled: !!lock, hint: lock },
-      { label: t('Remove'), danger: true, disabled: !!gone, hint: gone, onclick: () => (removing = a.id) },
+      { label: t('Change role'), disabled: !!fixed, hint: fixed, onclick: ask('role') },
+      ...(open ? [{ label: t('Open zones'), disabled: !!lock, hint: lock, onclick: ask('zones') }] : []),
+      { label: t('Remove'), danger: true, disabled: !!gone, hint: gone, onclick: ask('remove') },
     ];
   }
-  // Big policies: what other roles can do is long, the first lines say enough.
-  const CANNOT_SHOWN = 6;
+
+  function explain(p: EffectivePolicy, a: Audience, kind: 'role' | 'zones' | 'remove'): string {
+    if (kind === 'role') return t('This opens a policy proposal: change the role of the bindings of {member} in the draft, and the change applies once the revision is reviewed.', { member: a.title });
+    if (kind === 'zones')
+      return t('{member} cannot reach {zones} yet. This opens a policy proposal: bind it to a role that covers them in the draft, and the change applies once the revision is reviewed.', {
+        member: a.title,
+        zones: unreached(p, a).join(', '),
+      });
+    return t('This opens a policy proposal that removes {member} from its roles: you remove its bindings in the draft, and the change applies once the revision is reviewed.', { member: a.title });
+  }
+  // Long lists: the first lines say enough, the rest behind "Show n more".
+  const SHOWN = 5;
+  let allCan = $state(false);
   let allCannot = $state(false);
+  const canNow = $derived(rights?.can[cur] ?? []);
   const cannotNow = $derived(rights?.cannot[cur] ?? []);
 </script>
 
 <header class="head">
-  <div>
-    <p class="eyebrow">{t('Gate policy')}</p>
+  <p class="eyebrow">{t('Gate policy')}</p>
+  <div class="trow">
     <h1>{t('Members and rights')}</h1>
-    <p class="lead">{t('Roles come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.')}</p>
+    {#if p}
+      <nav class="links" aria-label={t('Policy')}>
+        <a class="btn ghost" href={policyHref('proposals')}><Icon name="history" size={14} />{t('Revisions')}{#if policyState.pending > 0}<span class="count num">{policyState.pending}</span>{/if}</a>
+        <a class="btn ghost" href={policyHref('simulate')}><Icon name="flask" size={14} />{t('Simulator')}</a>
+        {#if p.active}
+          <a class="btn ghost" href={proposalHref(p.active.id)}><Icon name="doc" size={14} /><span class="mono">{p.active.id}</span></a>
+          <a class="btn ghost" href={exportURL(p.active.id)} download="{p.active.id}.yaml"><Icon name="download" size={14} />{t('Export YAML')}</a>
+        {/if}
+      </nav>
+    {/if}
   </div>
-  {#if p}
-    <nav class="links" aria-label={t('Policy')}>
-      <a class="btn sm ghost" href={policyHref('proposals')}><Icon name="history" size={14} />{t('Revisions')}{#if policyState.pending}<span class="count num">{policyState.pending}</span>{/if}</a>
-      <a class="btn sm ghost" href={policyHref('simulate')}><Icon name="flask" size={14} />{t('Simulator')}</a>
-      {#if p.active}
-        <a class="btn sm ghost" href={proposalHref(p.active.id)}><Icon name="doc" size={14} /><span class="mono">{p.active.id}</span></a>
-        <a class="btn sm ghost" href={exportURL(p.active.id)} download="{p.active.id}.yaml"><Icon name="download" size={14} />{t('Export YAML')}</a>
-      {/if}
-    </nav>
-  {/if}
+  <p class="lead">{t('Roles come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.')}</p>
 </header>
 
 {#if policyState.error}
@@ -108,7 +128,7 @@
       {#if rights.names.length}
         <label class="field">
           <span class="sr-only">{t('Role')}</span>
-          <select value={cur} onchange={(e) => (sel = e.currentTarget.value)}>
+          <select value={cur} onchange={(e) => ((sel = e.currentTarget.value), (allCan = allCannot = false))}>
             {#each rights.names as n (n)}<option value={n}>{n}</option>{/each}
             {#if rights.names.length > 1}<option value={COMPARE}>{t('Compare roles')}</option>{/if}
           </select>
@@ -139,12 +159,13 @@
         <div class="rcols">
           <div>
             <p class="tsec">{t('Can')}</p>
-            {#each rights.can[cur] ?? [] as s (s)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing')}</p>{/each}
+            {#each allCan ? canNow : canNow.slice(0, SHOWN) as s (s)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing')}</p>{/each}
+            {#if canNow.length > SHOWN}<button class="linkish" type="button" onclick={() => (allCan = !allCan)}>{allCan ? t('Show less') : t('Show {n} more', { n: canNow.length - SHOWN })}</button>{/if}
           </div>
           <div>
             <p class="tsec">{t('Cannot')}</p>
-            {#each allCannot ? cannotNow : cannotNow.slice(0, CANNOT_SHOWN) as s (s)}<p class="rl muted"><span class="rk n"><Icon name="x" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing another role can do')}</p>{/each}
-            {#if cannotNow.length > CANNOT_SHOWN}<button class="linkish" type="button" onclick={() => (allCannot = !allCannot)}>{allCannot ? t('Show less') : t('Show {n} more', { n: cannotNow.length - CANNOT_SHOWN })}</button>{/if}
+            {#each allCannot ? cannotNow : cannotNow.slice(0, SHOWN) as s (s)}<p class="rl muted"><span class="rk n"><Icon name="x" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing another role can do')}</p>{/each}
+            {#if cannotNow.length > SHOWN}<button class="linkish" type="button" onclick={() => (allCannot = !allCannot)}>{allCannot ? t('Show less') : t('Show {n} more', { n: cannotNow.length - SHOWN })}</button>{/if}
           </div>
         </div>
       {/if}
@@ -156,6 +177,7 @@
       <div>
         <h2>{t('Members')}</h2>
         <p class="sub">{lockHint(p) ?? t('Menu ⋯ to change a role, open zones or remove a member: the change becomes a revision, reviewed before it applies.')}</p>
+        {#if members.some(fromFile)}<p class="sub">{t('Members marked “config” come from the configuration file: they change through Git and a redeploy.')}</p>{/if}
       </div>
     </div>
     {#if members.length}
@@ -164,23 +186,23 @@
           <thead><tr><th>{t('Member')}</th><th>{t('Role')}</th><th>{t('Team')}</th><th class="act"><span class="sr-only">{t('Actions')}</span></th></tr></thead>
           <tbody>
             {#each members as a (a.id)}
-              <tr class:on={removing === a.id}>
+              <tr class:on={pending?.id === a.id}>
                 <td>
-                  <b>{a.title}</b>
+                  <b>{a.title}</b>{#if fromFile(a)}<span class="cfg">{t('config')}</span>{/if}
                   <small>{a.subtitle}</small>
                 </td>
                 <td><div class="chips">{#each [...new Set(a.roles)] as r (r)}<span class="role mono" class:admin={/admin/i.test(r)}>{r}</span>{/each}</div></td>
                 <td><div class="chips">{#each [...new Set(a.teams.filter(Boolean))] as tm (tm)}<span class="zchip mono">{tm}</span>{/each}</div></td>
                 <td class="act"><KebabMenu items={items(p, a)} label={t('Actions on {member}', { member: a.title })} /></td>
               </tr>
-              {#if removing === a.id}
-                <tr class="confirm">
+              {#if pending?.id === a.id}
+                <tr class="confirm" class:warn={pending.kind === 'remove'}>
                   <td colspan="4">
                     <div class="cbox" role="alert">
-                      <p>{t('This opens a policy proposal that removes {member} from its roles: you remove its bindings in the draft, and the change applies once the revision is reviewed.', { member: a.title })}</p>
+                      <p>{explain(p, a, pending.kind)}</p>
                       <span class="cact">
-                        <button class="btn" type="button" onclick={() => (removing = null)}>{t('Cancel')}</button>
-                        <a class="btn danger" href={policyHref('edit')}>{t('Continue')}</a>
+                        <button class="btn" type="button" onclick={() => (pending = null)}>{t('Cancel')}</button>
+                        <a class="btn" class:danger={pending.kind === 'remove'} class:go={pending.kind !== 'remove'} href={policyHref('edit')}>{t('Continue')}</a>
                       </span>
                     </div>
                   </td>
@@ -200,12 +222,14 @@
 
 <style>
   .head {
+    margin-bottom: var(--s6);
+  }
+  .trow {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-end;
-    gap: var(--s4);
-    margin-bottom: var(--s6);
+    align-items: center;
+    gap: var(--s2) var(--s4);
   }
   .eyebrow {
     margin: 0 0 var(--s1);
@@ -230,20 +254,23 @@
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s2);
+    gap: var(--s1);
   }
   .links a {
     text-decoration: none;
   }
-  .links .btn.sm.ghost {
+  /* Small ghost buttons: transparent until hovered, all the same height. */
+  .links .btn.ghost {
     height: 30px;
-    padding: 0 12px;
+    padding: 0 10px;
+    gap: 6px;
     border-radius: 8px;
     border-color: transparent;
-    background: var(--well);
+    background: transparent;
+    color: var(--ink-2);
     font-size: 12.5px;
   }
-  .links .btn.sm.ghost:hover {
+  .links .btn.ghost:hover {
     background: var(--seal-ink-wash);
     color: var(--accent, var(--seal-ink));
   }
@@ -383,6 +410,16 @@
   td b {
     font-weight: 600;
   }
+  .cfg {
+    margin-left: var(--s2);
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--well);
+    color: var(--ink-3);
+    font-size: 11px;
+    font-weight: 500;
+    vertical-align: 1px;
+  }
   td small {
     display: block;
     color: var(--ink-3);
@@ -427,8 +464,11 @@
     background: var(--well);
   }
   tr.confirm > td {
-    background: var(--wax-wash);
+    background: var(--well);
     padding: var(--s3) var(--s6);
+  }
+  tr.confirm.warn > td {
+    background: var(--wax-wash);
   }
   .cbox {
     display: flex;
@@ -447,6 +487,11 @@
   }
   .cact a {
     text-decoration: none;
+  }
+  .btn.go {
+    background: var(--accent, var(--seal-ink));
+    border-color: transparent;
+    color: #fff;
   }
   .btn.danger {
     background: var(--wax);

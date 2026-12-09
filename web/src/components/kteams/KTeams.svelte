@@ -1,11 +1,11 @@
 <script lang="ts">
   import { mapLimit } from '../../lib/limit';
   import { api } from '../../lib/api';
-  import type { Me, TeamDetail, TeamList, Transfer } from '../../lib/types';
+  import type { Me, TeamDetail, TeamList, Transfer, ZoneSummary } from '../../lib/types';
   import { teamHref, transfersHref, zoneHref } from '../../lib/router.svelte';
   import { concreteTeams } from '../../lib/teams';
   import { teamLabel } from '../../lib/teamLabel';
-  import { describePermissions } from '../../lib/permissions';
+  import { capabilities } from './capabilities';
   import { memberLabel } from '../../lib/audience';
   import { inbox } from '../../lib/inbox.svelte';
   import TransferItem from '../teams/TransferItem.svelte';
@@ -18,6 +18,8 @@
   // Zones, rights and members of each team; null when the team could not be read.
   let details = $state<Record<string, TeamDetail | null>>({});
   let pending = $state<Transfer[] | null>(null);
+  // Managed zones, for the zone totals and for "every zone"; empty when they could not be read.
+  let zoneList = $state<ZoneSummary[]>([]);
 
   $effect(() => {
     void inbox.load();
@@ -26,7 +28,12 @@
       .transfers({ status: 'proposed', limit: 100 })
       .then((p) => (pending = [...p.transfers.filter((x) => x.can_decide), ...p.transfers.filter((x) => !x.can_decide)]))
       .catch(() => (pending = []));
+    api
+      .zones()
+      .then((zs) => (zoneList = zs.filter((z) => !z.unmanaged)))
+      .catch(() => (zoneList = []));
   });
+  const totals = $derived(new Map(zoneList.map((z) => [z.zone, z.rrsets])));
 
   $effect(() => {
     // A few at a time: an instance can have dozens of teams.
@@ -46,6 +53,8 @@
   const color = (name: string) => colors[ranked.indexOf(name)] ?? 'var(--ink-4)';
 
   const SHOWN = 5;
+  // Zones shown before the rest folds.
+  const ZONES_SHOWN = 4;
 
   // Avatar colours of the mockup; a stable hash keeps each member on one colour.
   const AVATARS = ['#2a55d4', '#5b3cc4', '#14804a', '#b4541a', '#5b6375'];
@@ -63,6 +72,19 @@
     return i >= 0 && d!.slice(0, i).trim() === teamLabel(tm) ? d!.slice(i + 1).trim() || undefined : d;
   }
 </script>
+
+{#snippet bars(list: { zone: string; rrsets: number }[], team: string)}
+  <ul class="bars">
+    {#each list as z (z.zone)}
+      {@const total = totals.get(z.zone)}
+      <li>
+        <a href={zoneHref(z.zone, { owner: team, status: 'all' })}>{z.zone}</a>
+        <span class="track"><i style:width="{total ? Math.min(100, (100 * z.rrsets) / total) : 0}%" style:background={color(team)}></i></span>
+        <span class="num n">{num(z.rrsets)}{#if total}<span class="of">{` / ${num(total)}`}</span>{/if}</span>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <header class="head">
   <p class="eyebrow">{t('Teams')}</p>
@@ -82,10 +104,10 @@
     {#each cards as tm (tm.kind + tm.name)}
       {@const mine = !!me?.teams.includes(tm.name)}
       {@const d = details[tm.name]}
-      {@const can = d?.permissions ? describePermissions(d.permissions) : []}
+      {@const caps = d?.permissions?.length ? capabilities(d.permissions, zoneList) : []}
+      {@const granted = caps.filter((c) => c.yes).length}
       {@const members = d?.members ?? tm.members}
       {@const zones = [...(d?.owned ?? [])].filter((z) => z.rrsets > 0).sort((a, b) => b.rrsets - a.rrsets)}
-      {@const max = Math.max(1, ...zones.map((z) => z.rrsets))}
       {@const desc = rest(tm)}
       <section class="card team" class:mine>
         <div class="thead">
@@ -100,17 +122,39 @@
 
         <p class="big"><b class="num">{num(tm.rrsets)}</b>{tm.rrsets === 1 ? t('record set') : t('record sets')}</p>
 
+        {#if caps.length}
+          <details class="fold caps">
+            <summary class="sec">
+              <span>{t('What the team can do')} · {t(granted === 1 ? '{n} right of {total}' : '{n} rights of {total}', { n: granted, total: caps.length })}</span>
+              <Icon name="chevron" size={12} />
+            </summary>
+            <table class="rights">
+              <tbody>
+                {#each caps as c (c.action)}
+                  <tr class:no={!c.yes}>
+                    <td class="mk">
+                      {#if c.yes}<span class="rk y" title={t('Can')}><Icon name="check" size={12} /></span>{:else}<span class="rk n" title={t('Cannot')}><Icon name="x" size={12} /></span>{/if}
+                    </td>
+                    <td>
+                      {c.label}
+                      {#if c.where || c.scope}<small>{[c.where, c.scope].filter(Boolean).join(' · ')}</small>{/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </details>
+        {:else}
         <div>
           <p class="sec">{t('What the team can do')}</p>
-          {#if can.length}
-            <ul class="can">{#each can as line (line)}<li>{line}</li>{/each}</ul>
-          {:else if tm.roles.length}
+          {#if tm.roles.length}
             <p class="chips">{#each tm.roles as r (r)}<span class="chip mono">{r}</span>{/each}</p>
             {#if d !== undefined}<p class="hint">{t("What each role allows per zone is shown to the team's members and to policy readers.")}</p>{/if}
           {:else}
             <p class="hint">{t('No binding or API key names this team: its members get no role from it.')}</p>
           {/if}
         </div>
+        {/if}
 
         <div>
           <p class="sec">{t('Members')}</p>
@@ -130,21 +174,24 @@
         </div>
 
         <div>
-          <p class="sec">{t('Record sets of the team, by zone')}</p>
+          <p class="sec">{t('Its record sets, by zone')}</p>
+          <p class="hint expl">{t('Number of record sets the team owns in each zone, out of the zone total.')}</p>
           {#if d === undefined}
             <div class="skeleton line"></div>
           {:else if d === null}
             <p class="hint">{t('The zones of the team could not be read.')}</p>
           {:else if zones.length}
-            <ul class="bars">
-              {#each zones as z (z.zone)}
-                <li>
-                  <a href={zoneHref(z.zone, { owner: tm.name, status: 'all' })}>{z.zone}</a>
-                  <span class="track"><i style:width="{(100 * z.rrsets) / max}%" style:background={color(tm.name)}></i></span>
-                  <span class="num n">{num(z.rrsets)}</span>
-                </li>
-              {/each}
-            </ul>
+            {@render bars(zones.slice(0, ZONES_SHOWN), tm.name)}
+            {#if zones.length > ZONES_SHOWN}
+              <details class="fold more-zones">
+                <summary>
+                  <span class="closed">{t(zones.length - ZONES_SHOWN === 1 ? 'Show the other zone' : 'Show the {n} other zones', { n: zones.length - ZONES_SHOWN })}</span>
+                  <span class="opened">{t('Hide the other zones')}</span>
+                  <Icon name="chevron" size={12} />
+                </summary>
+                {@render bars(zones.slice(ZONES_SHOWN), tm.name)}
+              </details>
+            {/if}
           {:else}
             <p class="hint">{t('The team owns no record set in the zones you can read.')}</p>
           {/if}
@@ -315,16 +362,96 @@
     text-transform: uppercase;
     color: var(--ink-3);
   }
-  .can {
+  .fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
     list-style: none;
+  }
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold > summary :global(svg) {
+    flex: none;
+    transform: rotate(-90deg);
+    transition: transform 0.15s;
+  }
+  .fold[open] > summary :global(svg) {
+    transform: none;
+  }
+  .fold > summary:focus-visible {
+    outline: 2px solid var(--accent, var(--seal-ink));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .caps > summary {
     margin: 0;
-    padding: 12px 14px;
+  }
+  .caps > summary:hover {
+    color: var(--ink-2);
+  }
+  .rights {
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
     background: var(--well);
     border-radius: 12px;
-    color: var(--ink-2);
+    overflow: hidden;
     font-size: 13px;
-    display: grid;
-    gap: 4px;
+    color: var(--ink-2);
+  }
+  .rights td {
+    padding: 6px 12px 6px 0;
+    vertical-align: top;
+  }
+  .rights tr + tr td {
+    border-top: 1px solid var(--rule-soft);
+  }
+  .rights td.mk {
+    width: 1%;
+    padding-left: 12px;
+  }
+  .rights tr.no {
+    color: var(--ink-3);
+  }
+  .rights small {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .rk {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+  .rk.y {
+    color: var(--accent, var(--seal-ink));
+    background: color-mix(in srgb, var(--accent, var(--seal-ink)) 14%, transparent);
+  }
+  .rk.n {
+    color: var(--ink-4);
+  }
+  .expl {
+    margin: -4px 0 10px;
+  }
+  .more-zones {
+    margin-top: 7px;
+  }
+  .more-zones > summary {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-bottom: 7px;
+  }
+  .more-zones > summary:hover {
+    color: var(--accent, var(--seal-ink));
+  }
+  .more-zones[open] .closed,
+  .more-zones:not([open]) .opened {
+    display: none;
   }
   .chips,
   .people {
@@ -380,7 +507,7 @@
   }
   .bars li {
     display: grid;
-    grid-template-columns: 130px 1fr 34px;
+    grid-template-columns: 130px 1fr auto;
     gap: 10px;
     align-items: center;
     font-size: 12.5px;
@@ -408,6 +535,10 @@
   }
   .n {
     text-align: right;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .of {
     color: var(--ink-3);
   }
   .line {

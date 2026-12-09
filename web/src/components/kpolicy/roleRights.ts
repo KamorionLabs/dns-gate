@@ -1,9 +1,9 @@
 // What each role of the policy can and cannot do, in the sentences of
-// describePermissions. "Cannot" only lists what another role of the policy
-// grants: nothing is invented.
+// describePermissions worded by rightsText. "Cannot" only lists what another
+// role of the policy grants: nothing is invented.
 import type { EffectivePolicy, Permission } from '../../lib/types';
 import { rolesOf, rolePermissions } from '../../lib/access';
-import { describePermissions } from '../../lib/permissions';
+import { cannotLines, collapseZones, describeShown } from './rightsText';
 import { folderMatch, hostMatch, zoneMatch } from '../../lib/glob';
 
 /** Permissions split one action each, so two roles compare action by action. */
@@ -75,16 +75,19 @@ export interface RoleRights {
 
 export function roleRights(p: EffectivePolicy): RoleRights {
   const roles = rolesOf(p);
+  const managed = p.base.zones ?? [];
   const names = Object.keys(roles).sort((a, b) => a.localeCompare(b));
-  const perms = Object.fromEntries(names.map((n) => [n, atoms(rolePermissions(n, roles[n]))]));
+  // Zones collapsed to "*" when they select every managed zone, so rights compare as they read.
+  const perms = Object.fromEntries(names.map((n) => [n, atoms(rolePermissions(n, roles[n])).map((a) => collapseZones(a, managed))]));
   const universe = new Map<string, Permission>();
-  for (const n of names) for (const a of perms[n]!) for (const s of describePermissions([a])) if (!universe.has(s)) universe.set(s, a);
+  for (const n of names) for (const a of perms[n]!) for (const s of describeShown([a], managed)) if (!universe.has(s)) universe.set(s, a);
   const grants = (n: string, a: Permission) => covers(perms[n]!, a);
   const rows = [...universe].map(([text, a]) => ({ text, by: names.map((n) => grants(n, a)) }));
+  const lacks = (i: number) => [...universe].filter((_, k) => !rows[k]!.by[i]).map(([text, perm]) => ({ text, perm }));
   return {
     names,
-    can: Object.fromEntries(names.map((n) => [n, describePermissions(rolePermissions(n, roles[n]))])),
-    cannot: Object.fromEntries(names.map((n, i) => [n, rows.filter((r) => !r.by[i]).map((r) => r.text)])),
+    can: Object.fromEntries(names.map((n) => [n, describeShown(rolePermissions(n, roles[n]), managed)])),
+    cannot: Object.fromEntries(names.map((n, i) => [n, cannotLines(perms[n]!, lacks(i), covers)])),
     rows,
   };
 }

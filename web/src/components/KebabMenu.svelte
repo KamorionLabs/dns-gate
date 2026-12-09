@@ -16,6 +16,9 @@
   let { items, label = t('Actions') }: { items: MenuItem[]; label?: string } = $props();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
+  let pop: HTMLElement | undefined = $state();
+  // Fixed position from the trigger, so no scrolling or clipping ancestor (a table card) cuts the menu.
+  let place = $state('');
 
   function pick(it: MenuItem) {
     if (it.disabled) return;
@@ -25,16 +28,34 @@
   function outside(e: MouseEvent) {
     if (open && root && !root.contains(e.target as Node)) open = false;
   }
+
+  // Below the trigger, or above it when the viewport has no room below.
+  $effect(() => {
+    if (!open || !root || !pop) return;
+    const r = root.getBoundingClientRect();
+    const h = pop.offsetHeight;
+    const right = `right: ${Math.max(4, innerWidth - r.right)}px;`;
+    const up = innerHeight - r.bottom < h + 8 && r.top > innerHeight - r.bottom;
+    place = right + (up ? `bottom: ${innerHeight - r.top + 4}px;` : `top: ${r.bottom + 4}px;`);
+    // A fixed menu would drift from its trigger: close it on any scroll or resize.
+    const close = () => (open = false);
+    addEventListener('scroll', close, true);
+    addEventListener('resize', close);
+    return () => {
+      removeEventListener('scroll', close, true);
+      removeEventListener('resize', close);
+    };
+  });
 </script>
 
 <svelte:window onclick={outside} onkeydown={(e) => open && e.key === 'Escape' && (open = false)} />
 
 <div class="kebab" bind:this={root}>
-  <button class="btn quiet icon" type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onclick={() => (open = !open)}>
+  <button class="btn quiet icon" type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onclick={() => ((place = ''), (open = !open))}>
     <Icon name="dots" />
   </button>
   {#if open}
-    <div class="pop" role="menu">
+    <div class="pop" class:measuring={!place} role="menu" bind:this={pop} style={place}>
       {#each items as it (it.label)}
         {#if it.href && !it.disabled}
           <a role="menuitem" class:danger={it.danger} href={it.href} onclick={() => (open = false)}>{it.label}</a>
@@ -56,10 +77,8 @@
     display: inline-block;
   }
   .pop {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 20;
+    position: fixed;
+    z-index: 60;
     min-width: 200px;
     padding: var(--s1);
     background: var(--sheet-raised);
@@ -68,6 +87,12 @@
     box-shadow: var(--lift);
     display: flex;
     flex-direction: column;
+  }
+  /* First frame: measured off screen, then placed. */
+  .pop.measuring {
+    top: 0;
+    left: 0;
+    visibility: hidden;
   }
   .pop a,
   .pop button {

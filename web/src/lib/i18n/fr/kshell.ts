@@ -29,6 +29,5 @@ export const kshell: Record<string, string> = {
   'Menu ⋯, Transfer: the DNS answer does not change.': 'Menu ⋯, Transférer : la réponse DNS ne change pas.',
   'Menu ⋯, Edit: checked, applied, propagated.': 'Menu ⋯, Modifier : vérifié, appliqué, propagé.',
   'Made by': 'Fait par',
-  'Records': 'Enregistrements',
   'You are here': 'Vous êtes ici',
 };
