@@ -7,6 +7,8 @@
   import TeamsNav from '../components/teams/TeamsNav.svelte';
   import TeamKindBadge from '../components/teams/TeamKindBadge.svelte';
   import Icon from '../components/Icon.svelte';
+  import KTeams from '../components/kteams/KTeams.svelte';
+  import { look } from '../lib/look.svelte';
   import { num, t } from '../lib/i18n';
 
   let list = $state<TeamList | null>(null);
@@ -31,6 +33,9 @@
   const total = $derived((list?.teams ?? []).reduce((n, t) => n + t.rrsets, 0));
 </script>
 
+{#if look.brand === 'kamorion'}
+  <KTeams {list} {me} {error} />
+{:else}
 <header class="head">
   <p class="eyebrow">{t('Teams')}</p>
   <h1>{t('Who owns the record sets')}</h1>
@@ -96,6 +101,7 @@
       {/each}
     </ol>
   {/if}
+{/if}
 {/if}
 
 <style>

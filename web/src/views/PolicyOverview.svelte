@@ -16,6 +16,8 @@
   import type { DelegatedOwner } from '../lib/types';
   import SimpleAccess from '../components/policy/SimpleAccess.svelte';
   import { t } from '../lib/i18n';
+  import { look } from '../lib/look.svelte';
+  import KPolicyOverview from '../components/kpolicy/KPolicyOverview.svelte';
 
   // Simple view by default; the expert view lists every layer and object.
   const VIEW_KEY = 'dns-gate.policy.view';
@@ -75,6 +77,9 @@
   ] as const;
 </script>
 
+{#if look.brand === 'kamorion'}
+<KPolicyOverview />
+{:else}
 <PolicyFrame tab="overview" title={t('Who may change what')}>
   {#snippet children(p)}
     {@const L = layered(p)}
@@ -246,6 +251,7 @@
     {/if}
   {/snippet}
 </PolicyFrame>
+{/if}
 
 <style>
   .viewswitch {

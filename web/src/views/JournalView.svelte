@@ -5,6 +5,8 @@
   import { dayLabel } from '../lib/format';
   import { isRead } from '../lib/journal';
   import AuditItem from '../components/AuditItem.svelte';
+  import KAuditRow from '../components/kjournal/KAuditRow.svelte';
+  import { look } from '../lib/look.svelte';
   import Icon from '../components/Icon.svelte';
   import { t } from '../lib/i18n';
 
@@ -132,17 +134,7 @@
   const active = $derived(Object.values(filters).some(Boolean));
 </script>
 
-<header class="head">
-  <p class="eyebrow">{t('Journal')}</p>
-  <h1>{t('Every write, refusal and drift, newest first')}</h1>
-  {#if entries}
-    <p class="meta">
-      <span class="num">{shown.length}</span>{cursor ? '+' : ''} {t('events')}{#if refused}, <span class="num refused">{refused}</span> {t('refused or failed')}{/if}{#if hiddenReads}<span class="sep" aria-hidden="true">{' · '}</span><span class="num">{hiddenReads}</span> {t(hiddenReads === 1 ? 'read hidden' : 'reads hidden')}{/if}
-    </p>
-  {/if}
-</header>
-
-<div class="filters">
+{#snippet controls(withDecision: boolean)}
   <label class="field">
     <span class="sr-only">{t('Zone')}</span>
     <select value={filters.zone} onchange={(e) => router.setParams({ zone: e.currentTarget.value || undefined })}>
@@ -161,11 +153,13 @@
       <button type="button" role="radio" aria-checked={filters.category === c.key} onclick={() => router.setParams({ category: c.key || undefined })}>{t(c.label)}</button>
     {/each}
   </div>
-  <div class="seg" role="radiogroup" aria-label={t('Decision')}>
-    {#each decisions as d (d.key)}
-      <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
-    {/each}
-  </div>
+  {#if withDecision}
+    <div class="seg" role="radiogroup" aria-label={t('Decision')}>
+      {#each decisions as d (d.key)}
+        <button type="button" role="radio" class={d.key} aria-checked={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
+      {/each}
+    </div>
+  {/if}
   <label class="field">
     <span class="sr-only">{t('Period')}</span>
     <select value={filters.period} onchange={(e) => router.setParams({ period: e.currentTarget.value || undefined })}>
@@ -187,6 +181,67 @@
       }}>{t('Clear')}</button
     >
   {/if}
+{/snippet}
+
+{#snippet summary()}
+  <span class="num">{shown.length}</span>{cursor ? '+' : ''} {t('events')}{#if refused}, <span class="num refused">{refused}</span> {t('refused or failed')}{/if}{#if hiddenReads}<span class="sep" aria-hidden="true">{' · '}</span><span class="num">{hiddenReads}</span> {t(hiddenReads === 1 ? 'read hidden' : 'reads hidden')}{/if}
+{/snippet}
+
+{#snippet more()}
+  {#if cursor}
+    <div class="more">
+      <button class="btn" type="button" onclick={loadMore} disabled={loadingMore}>{loadingMore ? t('Loading…') : t('Load older events')}</button>
+    </div>
+  {/if}
+{/snippet}
+
+{#if look.brand === 'kamorion'}
+  <header class="khead">
+    <p class="keyebrow">{t('Journal')}</p>
+    <h1 class="kh1">{t('Activity')}</h1>
+    <p class="klead">{t('Every write, refusal and drift, newest first')}{#if entries}<span class="sep" aria-hidden="true">{' · '}</span>{@render summary()}{/if}</p>
+  </header>
+
+  <section class="kcard">
+    <div class="ktabs" role="tablist" aria-label={t('Decision')}>
+      {#each decisions as d (d.key)}
+        <button type="button" role="tab" class={d.key} aria-selected={filters.decision === d.key} onclick={() => router.setParams({ decision: d.key || undefined })}>{t(d.label)}</button>
+      {/each}
+    </div>
+    <div class="filters kfilters">
+    {@render controls(false)}
+    </div>
+    <div class="kbody">
+      {#if error}
+        <div class="empty"><strong>{t('The journal could not be loaded')}</strong>{error}</div>
+      {:else if !entries}
+        <div class="loading">
+          {#each [0, 1, 2] as i (i)}<div class="skeleton row"></div>{/each}
+        </div>
+      {:else if shown.length === 0}
+        <div class="empty">
+          <strong>{t('Nothing recorded')}</strong>
+          {#if hiddenReads}{t('Only reads match these filters: turn on Include reads to see them.')}{:else}{t('No event matches these filters.')}{/if}
+        </div>
+      {:else}
+        {#each shown as e (e.request_id + e.time)}<KAuditRow entry={e} />{/each}
+        {@render more()}
+      {/if}
+    </div>
+  </section>
+{:else}
+<header class="head">
+  <p class="eyebrow">{t('Journal')}</p>
+  <h1>{t('Every write, refusal and drift, newest first')}</h1>
+  {#if entries}
+    <p class="meta">
+      {@render summary()}
+    </p>
+  {/if}
+</header>
+
+<div class="filters">
+{@render controls(true)}
 </div>
 
 {#if error}
@@ -209,11 +264,8 @@
       </section>
     {/each}
   </div>
-  {#if cursor}
-    <div class="more">
-      <button class="btn" type="button" onclick={loadMore} disabled={loadingMore}>{loadingMore ? t('Loading…') : t('Load older events')}</button>
-    </div>
-  {/if}
+  {@render more()}
+{/if}
 {/if}
 
 <style>
@@ -329,6 +381,74 @@
   }
   .row {
     height: 64px;
+  }
+  /* Kamorion look */
+  .khead {
+    margin-bottom: var(--s6);
+  }
+  .keyebrow {
+    margin: 0 0 var(--s1);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent, var(--seal-ink));
+  }
+  .kh1 {
+    font-size: var(--t-h1);
+    color: var(--seal-ink);
+  }
+  .klead {
+    margin-top: var(--s2);
+    color: var(--ink-3);
+  }
+  .kcard {
+    background: var(--sheet);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+    box-shadow: var(--lift);
+    overflow: hidden;
+  }
+  .ktabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 0 var(--s5);
+    border-bottom: 1px solid var(--rule);
+  }
+  .ktabs button {
+    padding: 14px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--ink-3);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ktabs button:hover {
+    color: var(--ink);
+  }
+  .ktabs button[aria-selected='true'] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+  }
+  .kfilters {
+    padding: var(--s4) var(--s6);
+    margin: 0;
+    border-bottom: 0;
+  }
+  .kbody .loading {
+    padding: 0 var(--s6) var(--s6);
+    max-width: none;
+  }
+  .kbody .empty {
+    border-top: 1px solid var(--rule-soft);
+  }
+  .kbody .more {
+    max-width: none;
+    padding: var(--s4) var(--s6);
+    border-top: 1px solid var(--rule-soft);
   }
   @media (max-width: 640px) {
     .day,
