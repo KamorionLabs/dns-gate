@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Me } from '../lib/types';
-  import { router, href, connectHref, teamsHref } from '../lib/router.svelte';
+  import { router, href, connectHref, teamsHref, zoneHref, journalHref, policyHref } from '../lib/router.svelte';
   import { inbox } from '../lib/inbox.svelte';
   import { applyTheme, initialTheme, type Theme } from '../lib/theme';
   import { categoryLabel } from '../lib/labels';
@@ -33,6 +33,18 @@
   $effect(() => {
     if (me) void inbox.load();
   });
+
+  // Kamorion: where the page sits, as in the mockup ("Homebox / homebox.fr / Records").
+  const crumbs = $derived.by(() => {
+    const root = { label: me?.ui?.instance_name ?? 'DNS Gate', to: href('/') };
+    const r = router.route;
+    if (r.name === 'zone') return [root, { label: r.zone, to: zoneHref(r.zone) }, { label: t('Records'), to: zoneHref(r.zone) }];
+    if (r.name === 'journal') return [root, { label: t('Activity'), to: journalHref() }];
+    if (r.name === 'connect') return [root, { label: t('Connect'), to: connectHref() }];
+    if (['teams', 'team', 'transfers', 'transfer'].includes(r.name)) return [root, { label: t('Teams'), to: teamsHref() }];
+    if (r.name === 'policy' || r.name === 'proposal') return [root, { label: t('Members and rights'), to: policyHref() }];
+    return [root];
+  });
   const can = $derived(describePermissions(me?.permissions ?? []));
   const initials = $derived(
     (me?.name ?? '?')
@@ -53,16 +65,24 @@
 
 <header class="bar">
   <div class="inner" class:wide={look.brand === 'kamorion'}>
-    <a class="mark" href={href('/')}>
-      {#if look.brand === 'kamorion'}
-        <img class="logo" src="{import.meta.env.BASE_URL}kamorion-logo.png" alt="" width="22" height="22" />
-        <span class="brand">DNS Kamorion</span>
-      {:else}
+    {#if look.brand === 'kamorion'}
+      <a class="kbrand" href={href('/')}>
+        <span class="t"><img class="logo" src="{import.meta.env.BASE_URL}kamorion-logo.png" alt="" width="22" height="22" />DNS Kamorion</span>
+        {#if me?.ui?.instance_name}<span class="inst">{t('{name} instance', { name: me.ui.instance_name })}</span>{/if}
+      </a>
+      <nav class="crumbs" aria-label={t('You are here')}>
+        {#each crumbs as c, i (i)}
+          {#if i}<span aria-hidden="true">/</span>{/if}
+          {#if i === crumbs.length - 1}<b aria-current="page">{c.label}</b>{:else}<a href={c.to}>{c.label}</a>{/if}
+        {/each}
+      </nav>
+    {:else}
+      <a class="mark" href={href('/')}>
         <Seal status="managed" size={18} />
         <span class="word">dns<span class="dim">-gate</span></span>
-      {/if}
-    </a>
-    {#if me?.ui?.instance_name}<span class="instance">{t('{name} instance', { name: me.ui.instance_name })}</span>{/if}
+      </a>
+      {#if me?.ui?.instance_name}<span class="instance">{t('{name} instance', { name: me.ui.instance_name })}</span>{/if}
+    {/if}
 
     <nav aria-label={t('Sections')} class:sided={look.brand === 'kamorion'}>
       <a href={href('/')} aria-current={section === 'zones' ? 'page' : undefined}>{t('Zones')}</a>
@@ -166,13 +186,6 @@
     border-radius: 6px;
     padding: 2px;
   }
-  .brand {
-    white-space: nowrap;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: -0.01em;
-    color: var(--seal-ink);
-  }
   .instance {
     margin-left: calc(-1 * var(--s5));
     font-size: var(--t-caption);
@@ -183,9 +196,101 @@
     padding: 3px 10px;
     white-space: nowrap;
   }
-  /* Kamorion: the sidebar holds the sections on wide screens. */
+  /* Kamorion: the sidebar holds the sections on wide screens; measures of the mockup. */
+  :global(:root[data-brand='kamorion']) .bar {
+    background: var(--sheet);
+    backdrop-filter: none;
+    border-bottom: 0;
+    box-shadow: 0 1px 0 var(--rule);
+  }
   .inner.wide {
+    position: relative;
     max-width: none;
+    height: 60px;
+    padding: 0 20px;
+    gap: 16px;
+  }
+  .kbrand {
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    line-height: 1.15;
+    text-decoration: none;
+  }
+  .kbrand .t {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--seal-ink);
+    white-space: nowrap;
+  }
+  .kbrand .inst {
+    margin-top: 2px;
+    padding-left: 30px;
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  nav.crumbs {
+    height: auto;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: var(--well);
+    font-size: 13px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  nav.crumbs a {
+    display: inline;
+    padding: 0;
+    color: var(--ink-3);
+    text-decoration: none;
+  }
+  nav.crumbs a:hover {
+    color: var(--accent, var(--seal-ink));
+  }
+  .crumbs b {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  @media (max-width: 1200px) {
+    nav.crumbs {
+      display: none;
+    }
+  }
+  .inner.wide .tools > .btn.icon {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--sheet);
+    color: var(--ink-2);
+  }
+  .inner.wide .avatar {
+    height: 36px;
+    gap: 10px;
+    padding: 4px 8px 4px 4px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    background: var(--sheet);
+  }
+  .inner.wide .initials {
+    width: 26px;
+    height: 26px;
+  }
+  .inner.wide .me-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
   }
   @media (min-width: 901px) {
     nav.sided {
@@ -411,7 +516,8 @@
     .word .dim,
     .me-name,
     .demo,
-    .instance {
+    .instance,
+    .kbrand .inst {
       display: none;
     }
   }
@@ -420,7 +526,7 @@
       gap: var(--s2);
     }
     .word,
-    .brand,
+    .kbrand,
     .avatar :global(.icon) {
       display: none;
     }

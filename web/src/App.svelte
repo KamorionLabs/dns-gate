@@ -77,7 +77,7 @@
 </main>
 </div>
 
-<Footer />
+{#if look.brand !== 'kamorion'}<Footer />{/if}
 {/key}
 
 <style>
@@ -92,9 +92,10 @@
   }
   /* Kamorion: a navigation column on the left, the page beside it. */
   .shell.side main {
-    max-width: none;
+    max-width: 1280px;
     min-width: 0;
-    padding: var(--s8) var(--s10) var(--s10);
+    margin: 0;
+    padding: 32px 40px 60px;
   }
   main {
     flex: 1;

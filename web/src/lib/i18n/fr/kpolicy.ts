@@ -1,15 +1,17 @@
 // French texts of the Kamorion layout (kpolicy).
 export const kpolicy: Record<string, string> = {
-  'Rights come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.':
-    "Les droits viennent de la politique DNS Gate : elle est versionnée, et chaque modification est une révision relue avant de s'appliquer.",
+  'Gate policy': 'Politique',
+  'Roles come from the DNS Gate policy: it is versioned, and every change is a revision reviewed before it applies.':
+    "Les rôles viennent de la politique DNS Gate : elle est versionnée, et chaque modification est une révision relue avant de s'appliquer.",
+  'Set by the DNS Gate policy, versioned and reviewed.': 'Fixé par la politique DNS Gate, versionnée et revue.',
   'What each role can do': 'Ce que chaque rôle peut faire',
   'Compare roles': 'Comparer les rôles',
   'No role in the policy.': 'Aucun rôle dans les droits.',
   Can: 'Peut',
   Cannot: 'Ne peut pas',
   'Nothing another role can do': 'Rien de ce que peut un autre rôle',
-  'The menu of a row opens the policy draft: the change becomes a revision, reviewed before it applies.':
-    "Le menu d'une ligne ouvre le brouillon des droits : la modification devient une révision, relue avant de s'appliquer.",
+  'Menu ⋯ to change a role, open zones or remove a member: the change becomes a revision, reviewed before it applies.':
+    "Menu ⋯ pour changer un rôle, ouvrir des zones ou retirer un membre : la modification devient une révision, relue avant de s'appliquer.",
   Member: 'Membre',
   'Actions on {member}': 'Actions sur {member}',
   'Change role': 'Changer de rôle',

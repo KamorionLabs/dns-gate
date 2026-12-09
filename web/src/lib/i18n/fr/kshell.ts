@@ -22,4 +22,13 @@ export const kshell: Record<string, string> = {
   'Checked, applied, then followed until it is live everywhere.': "Vérifié, appliqué, puis suivi jusqu'à être en ligne partout.",
   '1 zone not managed by the gate': '1 zone hors gate',
   '{n} zones not managed by the gate': '{n} zones hors gate',
+  'Choose a zone': 'Choisir une zone',
+  'The {n} zones of {name} are managed by DNS Gate.': 'Les {n} zones {name} sont gérées par DNS Gate.',
+  'Menu ⋯ of a record not managed by the gate, then Adopt.': "Menu ⋯ d'un enregistrement hors gate, puis Adopter.",
+  'Delegate to another team': 'Déléguer à une autre équipe',
+  'Menu ⋯, Transfer: the DNS answer does not change.': 'Menu ⋯, Transférer : la réponse DNS ne change pas.',
+  'Menu ⋯, Edit: checked, applied, propagated.': 'Menu ⋯, Modifier : vérifié, appliqué, propagé.',
+  'Made by': 'Fait par',
+  'Records': 'Enregistrements',
+  'You are here': 'Vous êtes ici',
 };
