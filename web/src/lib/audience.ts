@@ -5,6 +5,7 @@ import { bindingsOf, rolesOf, type Layer } from './access';
 import { serviceConnectionName, pipelineName } from './identity';
 import { zoneMatch } from './glob';
 import { ruleCovers } from './folders';
+import { t } from './i18n';
 
 export type AudienceKind = 'people' | 'pipeline' | 'key';
 
@@ -53,14 +54,14 @@ const issuerKind = (issuers: Issuer[], name: string): AudienceKind => {
 /** A subject matcher in plain words. */
 export function memberLabel(m: SubjectMatcher): string {
   const claims = Object.entries(m.claims ?? {});
-  if (!claims.length) return `anyone signed in with ${m.issuer}`;
+  if (!claims.length) return t('anyone signed in with {issuer}', { issuer: m.issuer });
   return claims
     .map(([k, vs]) => {
-      const v = vs.map((x) => serviceConnectionName(x) ?? pipelineName(x) ?? x).join(' or ');
-      if (k === 'roles') return `${m.issuer} app role ${v}`;
-      if (k === 'groups') return `${m.issuer} group ${v}`;
+      const v = vs.map((x) => serviceConnectionName(x) ?? pipelineName(x) ?? x).join(t(' or '));
+      if (k === 'roles') return t('{issuer} app role {value}', { issuer: m.issuer, value: v });
+      if (k === 'groups') return t('{issuer} group {value}', { issuer: m.issuer, value: v });
       if (['preferred_username', 'upn', 'email'].includes(k)) return v;
-      if (k === 'sub' && vs.some((x) => serviceConnectionName(x))) return `pipeline ${v}`;
+      if (k === 'sub' && vs.some((x) => serviceConnectionName(x))) return t('pipeline {value}', { value: v });
       if (k === 'sub') return v;
       return `${k} ${v}`;
     })
@@ -73,19 +74,19 @@ function groupTitle(name: string, members: SubjectMatcher[]): { title: string; s
   const claims = Object.entries(only?.claims ?? {});
   if (only && claims.length === 1) {
     const [k, vs] = claims[0]!;
-    if (k === 'roles' && vs.length === 1) return { title: vs[0]!, subtitle: `${only.issuer} app role · group ${name}` };
-    if (k === 'groups' && vs.length === 1) return { title: name, subtitle: `${only.issuer} group ${vs[0]}` };
+    if (k === 'roles' && vs.length === 1) return { title: vs[0]!, subtitle: t('{issuer} app role · group {name}', { issuer: only.issuer, name }) };
+    if (k === 'groups' && vs.length === 1) return { title: name, subtitle: t('{issuer} group {value}', { issuer: only.issuer, value: vs[0]! }) };
   }
-  return { title: name, subtitle: 'group of ' + members.map(memberLabel).join(', ') };
+  return { title: name, subtitle: t('group of {members}', { members: members.map(memberLabel).join(', ') }) };
 }
 
 function subjectTitle(m: SubjectMatcher): { title: string; subtitle: string } {
   const sub = m.claims?.sub ?? [];
   const sc = sub.map((s) => serviceConnectionName(s)).find(Boolean);
-  if (sc) return { title: sc.replace(/^dns-gate-/, ''), subtitle: `${m.issuer} pipeline · ${sc}` };
+  if (sc) return { title: sc.replace(/^dns-gate-/, ''), subtitle: t('{issuer} pipeline · {name}', { issuer: m.issuer, name: sc }) };
   const pn = sub.map((s) => pipelineName(s)).find(Boolean);
-  if (pn) return { title: pn, subtitle: `${m.issuer} pipeline` };
-  return { title: memberLabel(m), subtitle: `${m.issuer} identity` };
+  if (pn) return { title: pn, subtitle: t('{issuer} pipeline', { issuer: m.issuer }) };
+  return { title: memberLabel(m), subtitle: t('{issuer} identity', { issuer: m.issuer }) };
 }
 
 const key = (w: WriteGrant) => [w.hosts.join(','), w.types.join(','), w.write, w.adopt].join('|');
@@ -106,7 +107,7 @@ const FOLDER = 'folder ';
 
 function grant(a: Audience, b: Binding, role: Role | undefined, layer: Layer) {
   a.roles.push(b.role);
-  a.teams.push(b.team || (b.team_from ? `per ${b.team_from.claim}` : ''));
+  a.teams.push(b.team || (b.team_from ? t('per {claim}', { claim: b.team_from.claim }) : ''));
   a.layers.push(layer);
   for (const r of role?.rules ?? []) {
     const where = [...(r.zones ?? []), ...(r.folders ?? []).map((f) => FOLDER + f)];
@@ -159,7 +160,7 @@ export function audiencesOf(p: EffectivePolicy): Audience[] {
     ...(p.managed?.virtual_keys ?? []).map((k) => ({ k, layer: 'managed' as const })),
   ];
   for (const { k, layer } of keys) {
-    const a = get('key:' + k.id, () => ({ id: 'key:' + k.id, kind: 'key', title: k.description || k.app_id, subtitle: `API key ${k.app_id}`, members: [] }));
+    const a = get('key:' + k.id, () => ({ id: 'key:' + k.id, kind: 'key', title: k.description || k.app_id, subtitle: t('API key {id}', { id: k.app_id }), members: [] }));
     k.roles.forEach((r, i) => grant(a, { role: r, team: k.teams[i] ?? k.teams[0] ?? '' }, roles[r], layer));
   }
   return [...out.values()].map(finish).sort((x, y) => kindOrder[x.kind] - kindOrder[y.kind] || x.title.localeCompare(y.title));
@@ -194,12 +195,12 @@ export function writesByZone(a: Audience): ZoneGrants[] {
 
 /** "any name", "@ (the domain)", "validation names (_…)", or the list. */
 export function hostsText(hosts: string[]): string {
-  if (!hosts.length || hosts.includes('**')) return 'any name';
+  if (!hosts.length || hosts.includes('**')) return t('any name');
   const valid = hosts.every((h) => h.startsWith('_'));
-  if (valid) return 'validation names (_…)';
-  return hosts.map((h) => (h === '@' ? '@ (the domain)' : h)).join(', ');
+  if (valid) return t('validation names (_…)');
+  return hosts.map((h) => (h === '@' ? t('@ (the domain)') : h)).join(', ');
 }
 
 export function typesText(types: string[]): string {
-  return !types.length || types.includes('*') ? 'any type' : types.join(', ');
+  return !types.length || types.includes('*') ? t('any type') : types.join(', ');
 }

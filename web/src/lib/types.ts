@@ -17,6 +17,14 @@ export interface Me {
   permissions?: Permission[];
   /** Team the caller writes for unless it selects another of its teams. */
   default_team?: string;
+  /** Console settings of the instance (ui.locale, ui.theme, ui.instance_name). */
+  ui?: MeUI;
+}
+
+export interface MeUI {
+  locale: 'en' | 'fr';
+  theme: 'ledger' | 'kamorion';
+  instance_name?: string;
 }
 
 /** One effective rule of one of the subject's roles. */

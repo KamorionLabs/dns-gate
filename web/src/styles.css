@@ -93,6 +93,60 @@
   color-scheme: dark;
 }
 
+/* Kamorion (ui.theme: kamorion): navy and teal of the Kamorion mark, white
+   rounded surfaces with soft shadows. Same tokens, so every view follows. */
+:root[data-brand='kamorion'] {
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --paper: #f2f4f7;
+  --sheet: #ffffff;
+  --sheet-raised: #ffffff;
+  --well: #f1f4f8;
+  --ink: #14202f;
+  --ink-2: #3c4a5c;
+  --ink-3: #66748a;
+  --ink-4: #98a3b3;
+  --rule: rgba(3, 50, 94, 0.09);
+  --rule-soft: rgba(3, 50, 94, 0.05);
+  --rule-strong: rgba(3, 50, 94, 0.18);
+  --seal-ink: #03325e;
+  --seal-ink-wash: rgba(3, 146, 162, 0.1);
+  --focus: rgba(3, 146, 162, 0.45);
+  --accent: #0392a2;
+  --lift: 0 1px 2px rgba(3, 50, 94, 0.04), 0 10px 30px -8px rgba(3, 50, 94, 0.16);
+}
+:root[data-brand='kamorion'][data-theme='dark'] {
+  --paper: #0a1019;
+  --sheet: #111923;
+  --sheet-raised: #16202b;
+  --well: #0d151e;
+  --ink: #e6edf5;
+  --ink-2: #b4c0cf;
+  --ink-3: #8593a6;
+  --ink-4: #5b6879;
+  --rule: rgba(255, 255, 255, 0.08);
+  --rule-soft: rgba(255, 255, 255, 0.05);
+  --rule-strong: rgba(255, 255, 255, 0.15);
+  --seal-ink: #5fc9d4;
+  --seal-ink-wash: rgba(47, 184, 198, 0.12);
+  --focus: rgba(47, 184, 198, 0.5);
+  --accent: #2fb8c6;
+  --lift: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 30px -8px rgba(0, 0, 0, 0.5);
+}
+:root[data-brand='kamorion'] .btn {
+  height: 36px;
+  padding: 0 var(--s4);
+}
+:root[data-brand='kamorion'] .btn.icon {
+  width: 36px;
+  padding: 0;
+}
+:root[data-brand='kamorion'] .field {
+  height: 38px;
+  border-color: transparent;
+}
+
 @media (min-width: 1680px) {
   :root {
     --page-max: 1600px;

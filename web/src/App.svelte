@@ -18,12 +18,28 @@
   import TransfersView from './views/TransfersView.svelte';
   import TransferView from './views/TransferView.svelte';
 
+  import { applyBrand } from './lib/theme';
+  import { locale, setLocale } from './lib/i18n';
+
   let me = $state<Me | null>(null);
+  // Bumped when /me brings another language: texts are rendered again in it.
+  let lang = $state(locale());
   $effect(() => {
-    api.me().then((m) => (me = m)).catch(() => (me = null));
+    api
+      .me()
+      .then((m) => {
+        if (m.ui) {
+          applyBrand(m.ui.theme);
+          setLocale(m.ui.locale);
+          lang = locale();
+        }
+        me = m;
+      })
+      .catch(() => (me = null));
   });
 </script>
 
+{#key lang}
 <Header {me} />
 
 <main>
@@ -54,6 +70,7 @@
 </main>
 
 <Footer />
+{/key}
 
 <style>
   :global(#app) {

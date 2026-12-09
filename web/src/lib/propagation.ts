@@ -2,6 +2,7 @@
 import type { Me, PlanChange, Propagation, PropagationAnswer, PropagationStatus } from './types';
 import { hostMatch } from './glob';
 import { ruleCovers } from './folders';
+import { t } from './i18n';
 
 /** Refresh period of a running check, and how long it keeps refreshing. */
 export const POLL_MS = 5_000;
@@ -35,8 +36,8 @@ const REGIONS: Record<string, string> = {
 const ORDER = ['anycast', 'europe', 'north-america', 'south-america', 'asia', 'oceania', 'africa'];
 
 export function regionLabel(region: string | undefined): string {
-  if (!region) return 'Other resolvers';
-  return REGIONS[region] ?? region.charAt(0).toUpperCase() + region.slice(1).replace(/-/g, ' ');
+  if (!region) return t('Other resolvers');
+  return REGIONS[region] ? t(REGIONS[region]) : region.charAt(0).toUpperCase() + region.slice(1).replace(/-/g, ' ');
 }
 
 export interface AnswerGroup {
@@ -50,7 +51,7 @@ export interface AnswerGroup {
 export function groupAnswers(answers: PropagationAnswer[]): AnswerGroup[] {
   const groups = new Map<string, AnswerGroup>();
   const auth = answers.filter((a) => a.kind === 'authoritative');
-  if (auth.length) groups.set('authoritative', { key: 'authoritative', label: 'Authoritative name servers', answers: auth });
+  if (auth.length) groups.set('authoritative', { key: 'authoritative', label: t('Authoritative name servers'), answers: auth });
   const rank = (r: string) => (ORDER.includes(r) ? ORDER.indexOf(r) : ORDER.length);
   const regions = [...new Set(answers.filter((a) => a.kind !== 'authoritative').map((a) => a.region ?? ''))].sort(
     (a, b) => rank(a) - rank(b) || a.localeCompare(b),
@@ -59,7 +60,7 @@ export function groupAnswers(answers: PropagationAnswer[]): AnswerGroup[] {
     groups.set('region:' + r, {
       key: 'region:' + r,
       label: regionLabel(r),
-      note: r === 'anycast' ? 'answer from their site nearest to the gate' : undefined,
+      note: r === 'anycast' ? t('answer from their site nearest to the gate') : undefined,
       answers: answers.filter((a) => a.kind !== 'authoritative' && (a.region ?? '') === r),
     });
   }
@@ -75,9 +76,9 @@ export function keepPolling(p: Propagation | null, startedAt: number, now: numbe
 export function summaryLine(p: Propagation): string {
   const s = p.summary;
   const answered = s.total - s.error;
-  const parts = [`${s.match} of ${answered} up to date`];
-  if (s.indeterminate) parts.push(`${s.indeterminate} not comparable`);
-  if (s.error) parts.push(`${s.error} without answer`);
+  const parts = [t('{match} of {answered} up to date', { match: s.match, answered })];
+  if (s.indeterminate) parts.push(t('{n} not comparable', { n: s.indeterminate }));
+  if (s.error) parts.push(t('{n} without answer', { n: s.error }));
   return parts.join(' · ');
 }
 
@@ -102,8 +103,8 @@ export function canCheckPropagation(me: Me | null, zone: string, host: string, t
 /** What the answers are compared with. */
 export function expectedLine(p: Propagation): string {
   const e = p.expected;
-  if (!e.exists) return 'No record: the record set does not exist';
-  if (e.alias_target) return `Addresses of ${e.alias_target}`;
+  if (!e.exists) return t('No record: the record set does not exist');
+  if (e.alias_target) return t('Addresses of {target}', { target: e.alias_target });
   return e.values.join(', ');
 }
 

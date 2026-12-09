@@ -72,6 +72,13 @@ const adoDeploy: Actor = { subject: 'ado:sc://example-org/platform/dns-deploy', 
 
 // ?as=reader in the page URL switches to a read-only user.
 const asReader = new URLSearchParams(window.location.search).get('as') === 'reader';
+// ?locale=fr, ?theme=kamorion and ?instance=Name preview the console settings of an instance.
+const uiParams = new URLSearchParams(window.location.search);
+const fixtureUI: Me['ui'] = {
+  locale: uiParams.get('locale') === 'fr' ? 'fr' : 'en',
+  theme: uiParams.get('theme') === 'kamorion' ? 'kamorion' : 'ledger',
+  instance_name: uiParams.get('instance') ?? undefined,
+};
 
 const me: Me = asReader
   ? {
@@ -83,6 +90,7 @@ const me: Me = asReader
       default_team: 'ops',
       groups: ['dns-viewers'],
       permissions: [{ role: 'viewer', zones: ['*'], actions: ['dns.read', 'ui.read', 'policy.read'], hosts: [], types: [] }],
+      ui: fixtureUI,
     }
   : {
       subject: 'entra:alice@example.com',
@@ -106,6 +114,7 @@ const me: Me = asReader
         { role: 'policy-admin', zones: ['*'], actions: ['policy.read', 'policy.propose', 'policy.approve'], hosts: [], types: [] },
         { role: 'viewer', zones: ['*'], actions: ['dns.read', 'ui.read', 'policy.read'], hosts: [], types: [] },
       ],
+      ui: fixtureUI,
     };
 
 // ?mcp=readonly or ?mcp=off in the page URL changes the MCP state of the Connect page.

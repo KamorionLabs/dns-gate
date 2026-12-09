@@ -1,16 +1,17 @@
 <script lang="ts">
   import { policyHref } from '../../lib/router.svelte';
   import Icon from '../Icon.svelte';
+  import { t } from '../../lib/i18n';
   let { active, canPropose, pending = 0 }: { active: string; canPropose: boolean; pending?: number } = $props();
 </script>
 
-<nav class="pnav" aria-label="Policy">
-  <a href={policyHref()} aria-current={active === 'overview' ? 'page' : undefined}><Icon name="shield" size={14} />Effective policy</a>
-  {#if canPropose}<a href={policyHref('edit')} aria-current={active === 'edit' ? 'page' : undefined}><Icon name="doc" size={14} />Draft</a>{/if}
+<nav class="pnav" aria-label={t('Policy')}>
+  <a href={policyHref()} aria-current={active === 'overview' ? 'page' : undefined}><Icon name="shield" size={14} />{t('Effective policy')}</a>
+  {#if canPropose}<a href={policyHref('edit')} aria-current={active === 'edit' ? 'page' : undefined}><Icon name="doc" size={14} />{t('Draft')}</a>{/if}
   <a href={policyHref('proposals')} aria-current={active === 'proposals' ? 'page' : undefined}>
-    <Icon name="history" size={14} />Revisions{#if pending}<span class="count num">{pending}</span>{/if}
+    <Icon name="history" size={14} />{t('Revisions')}{#if pending}<span class="count num">{pending}</span>{/if}
   </a>
-  <a href={policyHref('simulate')} aria-current={active === 'simulate' ? 'page' : undefined}><Icon name="flask" size={14} />Simulator</a>
+  <a href={policyHref('simulate')} aria-current={active === 'simulate' ? 'page' : undefined}><Icon name="flask" size={14} />{t('Simulator')}</a>
 </nav>
 
 <style>

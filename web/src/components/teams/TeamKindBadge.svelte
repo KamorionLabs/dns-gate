@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { TeamKind } from '../../lib/types';
   import { teamKindHelp, teamKindLabel } from '../../lib/teams';
+  import { t } from '../../lib/i18n';
   let { kind }: { kind: TeamKind } = $props();
 </script>
 
-<span class="kind {kind}" title={teamKindHelp[kind]}>{teamKindLabel[kind]}</span>
+<span class="kind {kind}" title={t(teamKindHelp[kind])}>{t(teamKindLabel[kind])}</span>
 
 <style>
   .kind {

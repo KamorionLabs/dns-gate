@@ -1,40 +1,51 @@
 import type { Category, ChangeOp, Decision, Status } from './types';
+import { t } from './i18n';
+
+// Tables read as table[key] all over the console: the value is translated at
+// each read, so the locale set after load applies.
+const translated = <T extends Record<string, string>>(o: T): T =>
+  new Proxy(o, {
+    get: (o, k) => {
+      const v: unknown = Reflect.get(o, k);
+      return typeof v === 'string' ? t(v) : v;
+    },
+  });
 
 // One vocabulary for the whole console and the "How the gate works" guide.
 // The API keeps its own values (managed, tainted, pending, foreign, missing).
-export const statusLabel: Record<Status, string> = {
+export const statusLabel: Record<Status, string> = translated({
   managed: 'Managed',
   tainted: 'Drifted',
   pending: 'Pending',
   foreign: 'Not managed',
   missing: 'Missing',
-};
+});
 
-export const statusHelp: Record<Status, string> = {
+export const statusHelp: Record<Status, string> = translated({
   managed: 'Managed by the gate: created or adopted through it, and changed only by the team that owns it.',
   tainted: 'Managed by the gate, but changed outside it. Writes on it are blocked until it is adopted again.',
   pending: 'Written by the gate, waiting for the next read of the zone to confirm it.',
   foreign: 'Not managed by the gate (read-only): it exists at the DNS provider and the gate leaves it untouched until someone adopts it.',
   missing: 'Managed by the gate, but deleted outside it.',
-};
+});
 
 /** Record sets that need someone to look at them. */
 export const needsAttention = (s: Status) => s === 'tainted' || s === 'missing' || s === 'pending';
 
-export const categoryLabel: Record<Category, string> = {
+export const categoryLabel: Record<Category, string> = translated({
   human: 'Human',
   pipeline: 'Pipeline',
   key: 'API key',
   system: 'Gate',
-};
+});
 
-export const decisionLabel: Record<Decision, string> = {
+export const decisionLabel: Record<Decision, string> = translated({
   allow: 'Applied',
   deny: 'Refused',
   error: 'Failed',
-};
+});
 
-export const opLabel: Record<ChangeOp, string> = {
+export const opLabel: Record<ChangeOp, string> = translated({
   create: 'Created',
   update: 'Changed',
   delete: 'Deleted',
@@ -42,7 +53,7 @@ export const opLabel: Record<ChangeOp, string> = {
   taint: 'Drift detected',
   expire: 'Expired',
   transfer: 'Transferred',
-};
+});
 
 const reasons: Record<string, string> = {
   forbidden: 'Not allowed by policy (role scope or protected record)',
@@ -63,7 +74,7 @@ const reasons: Record<string, string> = {
   unauthenticated: 'Not signed in',
 };
 
-export const reasonLabel = (r: string | undefined) => (r ? (reasons[r] ?? r.replaceAll('_', ' ')) : '');
+export const reasonLabel = (r: string | undefined) => (r ? (reasons[r] ? t(reasons[r]) : r.replaceAll('_', ' ')) : '');
 
 const actions: Record<string, string> = {
   saveDnsZone: 'Zone save',
@@ -106,8 +117,8 @@ const actions: Record<string, string> = {
 /** Readable action; MCP tools are marked as coming from an assistant. */
 export const actionLabel = (a: string) => {
   const l = actions[a];
-  if (l) return a.startsWith('mcp.') ? `${l} (assistant)` : l;
-  return a.startsWith('mcp.') ? `${a.slice(4).replaceAll('_', ' ')} (assistant)` : a;
+  if (l) return a.startsWith('mcp.') ? t('{label} (assistant)', { label: t(l) }) : t(l);
+  return a.startsWith('mcp.') ? t('{label} (assistant)', { label: a.slice(4).replaceAll('_', ' ') }) : a;
 };
 
 const adoptReasons: Record<string, string> = {
@@ -124,7 +135,7 @@ const adoptReasons: Record<string, string> = {
   invalid_forward: 'Refused by the DNS provider validation of forwards',
 };
 
-export const adoptReasonLabel = (r: string | undefined) => (r ? (adoptReasons[r] ?? r.replaceAll('_', ' ')) : '');
+export const adoptReasonLabel = (r: string | undefined) => (r ? (adoptReasons[r] ? t(adoptReasons[r]) : r.replaceAll('_', ' ')) : '');
 
 const providers: Record<string, string> = { eurodns: 'EuroDNS', route53: 'Route53' };
 
@@ -157,4 +168,4 @@ const writeReasons: Record<string, string> = {
 
 /** A write refusal in plain words; the gate message is added when it says more. */
 export const writeReasonText = (reason: string | undefined) =>
-  (reason && writeReasons[reason]) || 'The gate refused the change.';
+  t((reason && writeReasons[reason]) || 'The gate refused the change.');

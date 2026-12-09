@@ -1,18 +1,23 @@
 <script lang="ts">
   import type { DelegatedOwner } from '../../lib/types';
   import Icon from '../Icon.svelte';
+  import { t } from '../../lib/i18n';
   let { layer, rev, owner }: { layer: string; rev?: string; owner?: DelegatedOwner } = $props();
 </script>
 
 {#if layer === 'base'}
-  <span class="tag base" title="Base layer: loaded from the configuration file, not editable here"><Icon name="lock" size={12} />base</span>
+  <span class="tag base" title={t('Base layer: loaded from the configuration file, not editable here')}><Icon name="lock" size={12} />{t('base')}</span>
 {:else if layer === 'delegated'}
   <span
     class="tag delegated"
-    title={`Delegated to ${owner?.delegation ?? 'a policy delegation'}${owner?.managed_by ? `, managed by ${owner.managed_by}` : ''}: changed by its owner, not through revisions${owner?.updated_by ? ` (last by ${owner.updated_by})` : ''}`}
-  >delegated{#if owner}<span class="rev mono">{owner.delegation}{#if owner.managed_by} · {owner.managed_by}{/if}</span>{/if}</span>
+    title={t('Delegated to {delegation}{managed}: changed by its owner, not through revisions{last}', {
+      delegation: owner?.delegation ?? t('a policy delegation'),
+      managed: owner?.managed_by ? t(', managed by {who}', { who: owner.managed_by }) : '',
+      last: owner?.updated_by ? t(' (last by {who})', { who: owner.updated_by }) : '',
+    })}
+  >{t('delegated')}{#if owner}<span class="rev mono">{owner.delegation}{#if owner.managed_by} · {owner.managed_by}{/if}</span>{/if}</span>
 {:else}
-  <span class="tag managed" title="Managed layer: editable through reviewed revisions">managed{#if rev}<span class="rev mono">{rev}</span>{/if}</span>
+  <span class="tag managed" title={t('Managed layer: editable through reviewed revisions')}>{t('managed')}{#if rev}<span class="rev mono">{rev}</span>{/if}</span>
 {/if}
 
 <style>

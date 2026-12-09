@@ -15,6 +15,9 @@ Read-only web UI under `/ui/` and its JSON API under `/api/v1` (action `ui.read`
 | `ui.saml` | | SAML 2.0 login instead of OIDC, see [SAML login](#saml-login). |
 | `ui.scopes` | `openid profile email` | Must include `openid`; add the scope that carries the claims used in bindings (for example `groups`). |
 | `ui.session_ttl` | `8h` | Session lifetime (1m to 24h). |
+| `ui.locale` | `en` | Language of the console: `en` or `fr`. A text without a translation falls back to English. |
+| `ui.theme` | `ledger` | Look of the console: `ledger` (registry ink on paper) or `kamorion` (Kamorion navy and teal, rounded surfaces). Light and dark modes both apply. |
+| `ui.instance_name` | | Shown next to the product name in the header, for example the customer the gate serves. At most 40 characters. |
 | `ui.cli_scope` | `api://<client_id>/.default` with an Entra v2 issuer, else empty | OAuth scope a command-line tool requests to get a token for the gate, shown on the Connect page (`az account get-access-token --scope ...`, Terraform `azure_identity.scope`). One scope of letters, digits and `. _ ~ : / % -`, so it can be pasted into shell commands as is. Set it when the Application ID URI of the gate is not `api://<client_id>`. |
 
 Login is the authorization code flow with PKCE (S256), `state` and `nonce` checked. The ID token is verified with the issuer keys and `aud = client_id`; issuer `bound_claims` apply. The session cookie (`__Host-` prefixed when the redirect URL is HTTPS) is encrypted with AES-256-GCM, `HttpOnly`, `Secure`, `SameSite=Lax`. It keeps the identity claims of the ID token (protocol claims dropped) plus `auth_time` and `amr`; roles, groups and teams are recomputed on every request, so a policy change applies immediately. A login whose claims do not fit in a cookie fails with `session_too_large`: reduce the emitted claims (Entra: app roles rather than groups). `POST /auth/logout` clears it.

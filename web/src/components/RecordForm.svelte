@@ -24,6 +24,7 @@
   import { ttl as fmtTTL } from '../lib/format';
   import SidePanel from './SidePanel.svelte';
   import Icon from './Icon.svelte';
+  import { t } from '../lib/i18n';
 
   let {
     zone,
@@ -109,7 +110,7 @@
   }
 
   const err = (i: number, k: string) => (tried ? check.values[i]?.[k] : undefined);
-  const title = isEdit ? 'Edit record set' : 'Add a record';
+  const title = isEdit ? t('Edit record set') : t('Add a record');
 </script>
 
 <SidePanel {title} {onclose} width={600}>
@@ -121,46 +122,46 @@
   <form class="form" onsubmit={submit} novalidate>
     {#if !isEdit}
       <div class="row">
-        <label class="lbl" for="rf-host">Name</label>
+        <label class="lbl" for="rf-host">{t('Name')}</label>
         <div class="hostline">
           <span class="field host"><input id="rf-host" class="mono" bind:value={draft.host} placeholder="www" autocomplete="off" spellcheck="false" aria-invalid={tried && !!check.host} /></span>
           <span class="suffix mono">.{zone}</span>
         </div>
-        <p class="hint">The part before the zone, for example <span class="mono">www</span> or <span class="mono">api.staging</span>. Type <span class="mono">@</span> for <span class="mono">{zone}</span> itself.</p>
+        <p class="hint">{t('The part before the zone, for example')} <span class="mono">www</span> {t('or')} <span class="mono">api.staging</span>{t('. Type')} <span class="mono">@</span> {t('for')} <span class="mono">{zone}</span> {t('itself.')}</p>
         {#if tried && check.host}<p class="err">{check.host}</p>{/if}
-        {#if reserved}<p class="warn" class:block={reservedOther}><Icon name={reservedOther ? 'lock' : 'team'} size={12} /> {reservationText(me, reserved)}{reservedOther ? ' The gate will refuse it.' : ''}</p>{/if}
-        {#if outOfScope}<p class="warn"><Icon name="alert" size={12} /> Your roles allow {draft.type} records only at names matching <span class="mono">{allowedHosts.join(', ')}</span>: the gate will refuse this one.</p>{/if}
+        {#if reserved}<p class="warn" class:block={reservedOther}><Icon name={reservedOther ? 'lock' : 'team'} size={12} /> {reservationText(me, reserved)}{reservedOther ? ' ' + t('The gate will refuse it.') : ''}</p>{/if}
+        {#if outOfScope}<p class="warn"><Icon name="alert" size={12} /> {t('Your roles allow {type} records only at names matching', { type: draft.type })} <span class="mono">{allowedHosts.join(', ')}</span>{t(': the gate will refuse this one.')}</p>{/if}
       </div>
 
       <div class="row">
-        <span class="lbl" id="rf-type">Type</span>
+        <span class="lbl" id="rf-type">{t('Type')}</span>
         {#if types.length === 0}
-          <p class="err">Your roles do not allow adding records in this zone.</p>
+          <p class="err">{t('Your roles do not allow adding records in this zone.')}</p>
         {:else}
           <div class="types" role="radiogroup" aria-labelledby="rf-type">
-            {#each types as t (t)}
-              <button type="button" role="radio" aria-checked={draft.type === t} onclick={() => setType(t)}>
-                <span class="mono t">{t}</span><span class="tt">{typeSpecs[t].title}</span>
+            {#each types as ty (ty)}
+              <button type="button" role="radio" aria-checked={draft.type === ty} onclick={() => setType(ty)}>
+                <span class="mono t">{ty}</span><span class="tt">{t(typeSpecs[ty].title)}</span>
               </button>
             {/each}
           </div>
         {/if}
       </div>
     {:else}
-      <p class="fixed"><span class="type mono">{draft.type}</span><span class="dim">{spec.title}</span></p>
+      <p class="fixed"><span class="type mono">{draft.type}</span><span class="dim">{t(spec.title)}</span></p>
     {/if}
 
-    <p class="help">{spec.help}</p>
+    <p class="help">{t(spec.help)}</p>
 
     <fieldset class="row">
-      <legend class="lbl">{spec.single ? 'Value' : 'Values'}</legend>
+      <legend class="lbl">{spec.single ? t('Value') : t('Values')}</legend>
       <ol class="values">
         {#each draft.values as v, i (i)}
           <li>
             <div class="vfields" style:--cols={spec.fields.map((f) => (f.narrow ? '84px' : 'minmax(0, 1fr)')).join(' ')}>
               {#each spec.fields as f (f.key)}
                 <label class="vf">
-                  <span class="vl">{f.label}</span>
+                  <span class="vl">{t(f.label)}</span>
                   {#if f.options}
                     <span class="field"><select bind:value={v[f.key]}>{#each f.options as o (o)}<option value={o}>{o}</option>{/each}</select><span class="chev"><Icon name="chevron" size={12} /></span></span>
                   {:else}
@@ -170,7 +171,7 @@
                 </label>
               {/each}
               {#if draft.values.length > 1}
-                <button class="btn quiet icon rm" type="button" aria-label="Remove this {spec.noun}" title="Remove" onclick={() => removeValue(i)}><Icon name="x" size={14} /></button>
+                <button class="btn quiet icon rm" type="button" aria-label={t('Remove this {noun}', { noun: t(spec.noun) })} title={t('Remove')} onclick={() => removeValue(i)}><Icon name="x" size={14} /></button>
               {/if}
             </div>
             {#if err(i, '_')}<span class="err">{err(i, '_')}</span>{/if}
@@ -178,22 +179,22 @@
         {/each}
       </ol>
       {#if !spec.single}
-        <button class="btn quiet add" type="button" onclick={addValue}><Icon name="plus" size={14} />Add another {spec.noun}</button>
+        <button class="btn quiet add" type="button" onclick={addValue}><Icon name="plus" size={14} />{t('Add another {noun}', { noun: t(spec.noun) })}</button>
       {/if}
     </fieldset>
 
     <div class="row">
-      <label class="lbl" for="rf-ttl">TTL <span class="dim">(how long resolvers keep the answer)</span></label>
+      <label class="lbl" for="rf-ttl">TTL <span class="dim">{t('(how long resolvers keep the answer)')}</span></label>
       <div class="ttlline">
         <span class="field">
           <select id="rf-ttl" value={customTTL ? 'custom' : String(draft.ttl)} onchange={(e) => onTTL(e.currentTarget.value)}>
-            {#each TTL_PRESETS as p (p.seconds)}<option value={String(p.seconds)}>{p.label}</option>{/each}
-            <option value="custom">Other…</option>
+            {#each TTL_PRESETS as p (p.seconds)}<option value={String(p.seconds)}>{t(p.label)}</option>{/each}
+            <option value="custom">{t('Other…')}</option>
           </select>
           <span class="chev"><Icon name="chevron" size={12} /></span>
         </span>
         {#if customTTL}
-          <span class="field secs"><input type="number" min="1" max="604800" bind:value={draft.ttl} aria-label="TTL in seconds" /></span><span class="dim">seconds ({fmtTTL(draft.ttl || 0)})</span>
+          <span class="field secs"><input type="number" min="1" max="604800" bind:value={draft.ttl} aria-label={t('TTL in seconds')} /></span><span class="dim">{t('seconds ({ttl})', { ttl: fmtTTL(draft.ttl || 0) })}</span>
         {/if}
       </div>
       {#if tried && check.ttl}<p class="err">{check.ttl}</p>{/if}
@@ -207,16 +208,16 @@
 
     {#if values.some((v) => v.trim())}
       <section class="result">
-        <span class="eyebrow">Will be written as</span>
+        <span class="eyebrow">{t('Will be written as')}</span>
         <pre class="mono">{values.map((v) => `${displayName(host, zone)}.  ${draft.ttl}  ${draft.type}  ${v}`).join('\n')}</pre>
       </section>
     {/if}
 
     <div class="actions">
-      <button class="btn primary" type="submit" disabled={!isEdit && types.length === 0}><Icon name="check" size={14} />{isEdit ? 'Keep this change' : 'Add to the changes'}</button>
-      <button class="btn quiet" type="button" onclick={onclose}>Cancel</button>
+      <button class="btn primary" type="submit" disabled={!isEdit && types.length === 0}><Icon name="check" size={14} />{isEdit ? t('Keep this change') : t('Add to the changes')}</button>
+      <button class="btn quiet" type="button" onclick={onclose}>{t('Cancel')}</button>
     </div>
-    <p class="dim small">Nothing is written yet: changes are reviewed together, then applied.</p>
+    <p class="dim small">{t('Nothing is written yet: changes are reviewed together, then applied.')}</p>
   </form>
 </SidePanel>
 

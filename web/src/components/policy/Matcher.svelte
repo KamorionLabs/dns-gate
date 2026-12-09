@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SubjectMatcher } from '../../lib/types';
   import { pipelineName, serviceConnectionName } from '../../lib/identity';
+  import { t } from '../../lib/i18n';
   let { m }: { m: SubjectMatcher } = $props();
   // Readable form of a pipeline subject value, next to the raw pattern.
   const readable = (v: string) => {
@@ -15,7 +16,7 @@
   {#each claims as [k, vs] (k)}
     <span class="claim"><span class="k">{k}</span><span class="eq">=</span>{#each vs as v, i (v)}{#if i}<span class="or">|</span>{/if}<span class="v">{v}</span>{#if readable(v)}<span class="readable">{readable(v)}</span>{/if}{/each}</span>
   {:else}
-    <span class="any">any token</span>
+    <span class="any">{t('any token')}</span>
   {/each}
 </span>
 

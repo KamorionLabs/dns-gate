@@ -13,6 +13,7 @@
   import ActorChip from './ActorChip.svelte';
   import RelTime from './RelTime.svelte';
   import Icon from './Icon.svelte';
+  import { t, num } from '../lib/i18n';
 
   let {
     zone,
@@ -80,18 +81,19 @@
       onopen(r);
     }
   };
-  const stagedText = (c: StagedChange) => (c.kind === 'delete' ? 'Will be deleted' : c.forward ? `Will change to ${forwardText(c.forward)}` : 'Will change');
+  const stagedText = (c: StagedChange) =>
+    c.kind === 'delete' ? t('Will be deleted') : c.forward ? t('Will change to {forward}', { forward: forwardText(c.forward) }) : t('Will change');
   const newOnes = $derived(staged.filter((c) => c.kind === 'create' && c.type === 'URLFWD'));
 </script>
 
 <section class="fwd" aria-labelledby="fwd-title">
   <header class="fhead">
     <div class="ftitle">
-      <h2 id="fwd-title">URL forwards <span class="count num">{loading ? '…' : total.toLocaleString('en')}</span></h2>
-      <p class="sub">HTTP redirects answered by the DNS provider for names of this zone, owned by teams like record sets.</p>
+      <h2 id="fwd-title">{t('URL forwards')} <span class="count num">{loading ? '…' : num(total)}</span></h2>
+      <p class="sub">{t('HTTP redirects answered by the DNS provider for names of this zone, owned by teams like record sets.')}</p>
       {#if note}<p class="https {note.tone}"><Icon name={note.tone === 'ok' ? 'check' : 'alert'} size={12} /> {note.text}</p>{/if}
     </div>
-    {#if canAdd}<button class="btn" type="button" onclick={onadd}><Icon name="plus" size={14} />Add forward</button>{/if}
+    {#if canAdd}<button class="btn" type="button" onclick={onadd}><Icon name="plus" size={14} />{t('Add forward')}</button>{/if}
   </header>
 
   {#if forwards.length || newOnes.length}
@@ -108,13 +110,13 @@
         </colgroup>
         <thead>
           <tr>
-            <th class="c-seal"><span class="sr-only">Status</span></th>
-            <th>Name</th>
-            <th class="c-kind">Kind</th>
-            <th>Target</th>
-            <th class="c-owner">Owner</th>
-            <th class="c-custody">Last change</th>
-            {#if !unmanaged}<th class="c-act"><span class="sr-only">Actions</span></th>{/if}
+            <th class="c-seal"><span class="sr-only">{t('Status')}</span></th>
+            <th>{t('Name')}</th>
+            <th class="c-kind">{t('Kind')}</th>
+            <th>{t('Target')}</th>
+            <th class="c-owner">{t('Owner')}</th>
+            <th class="c-custody">{t('Last change')}</th>
+            {#if !unmanaged}<th class="c-act"><span class="sr-only">{t('Actions')}</span></th>{/if}
           </tr>
         </thead>
         <tbody>
@@ -133,11 +135,13 @@
               tabindex="0"
               onclick={() => onopen(r)}
               onkeydown={(e) => rowKey(e, r)}
-              aria-label="URL forward of {fullName(r)}, {statusLabel[r.status]}{r.owner ? ', owned by ' + r.owner : ''}"
+              aria-label={r.owner
+                ? t('URL forward of {name}, {status}, owned by {team}', { name: fullName(r), status: statusLabel[r.status], team: r.owner })
+                : t('URL forward of {name}, {status}', { name: fullName(r), status: statusLabel[r.status] })}
             >
               <td class="c-seal">
                 {#if p?.show}
-                  <input type="checkbox" class="pick" checked={p.checked} onclick={stop} onchange={() => onopen(r)} aria-label="Select the forward of {r.host}" />
+                  <input type="checkbox" class="pick" checked={p.checked} onclick={stop} onchange={() => onopen(r)} aria-label={t('Select the forward of {host}', { host: r.host })} />
                 {:else}
                   <Seal status={r.status} title={statusLabel[r.status]} />
                 {/if}
@@ -146,13 +150,13 @@
                 <div class="name" title={fullName(r)}>
                   <Host host={r.host} {zone} showZone={false} short />
                   {#if r.protected}
-                    <span class="ico" role="img" aria-label="Protected" title="Protected by the base policy: no role can change it through the gate, even after adoption."><Icon name="lock" size={12} /></span>
+                    <span class="ico" role="img" aria-label={t('Protected')} title={t('Protected by the base policy: no role can change it through the gate, even after adoption.')}><Icon name="lock" size={12} /></span>
                   {/if}
                   {#if roTag}<span class="rotag" title={v.ok ? undefined : v.text}>{roTag}</span>{/if}
                 </div>
               </td>
               <td class="c-kind">
-                {#if f}<span class="kind" class:odd={!isKnownMode(f.type)} title={isKnownMode(f.type) ? modeSpecs[f.type].help : modeLabel(f.type)}>{f.type === 'frame' ? 'Frame' : f.type}</span>{/if}
+                {#if f}<span class="kind" class:odd={!isKnownMode(f.type)} title={isKnownMode(f.type) ? t(modeSpecs[f.type].help) : modeLabel(f.type)}>{f.type === 'frame' ? t('Frame') : f.type}</span>{/if}
               </td>
               <td class="c-target">
                 {#if f}
@@ -168,7 +172,7 @@
                 {:else if reservedFor(r)}
                   {@const tb = reservedFor(r)}
                   {#if tb}<a class="team reserved" href={teamHref(tb.team)} onclick={stop} title={owns(r).text}><Icon name="clock" size={11} />{tb.team}</a>{/if}
-                {:else}<span class="ro" aria-label="No owner">—</span>{/if}
+                {:else}<span class="ro" aria-label={t('No owner')}>—</span>{/if}
               </td>
               <td class="c-custody">
                 {#if owned(r) && lastActor(r)}
@@ -178,28 +182,28 @@
                 {:else if owned(r)}
                   <span class="ro">—</span>
                 {:else}
-                  <span class="ro">Not managed by the gate</span>
+                  <span class="ro">{t('Not managed by the gate')}</span>
                 {/if}
               </td>
               {#if !unmanaged}
                 <td class="c-act">
                   {#if st}
-                    <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onundo(k); }} aria-label="Undo the staged change of the forward of {r.host}"><Icon name="undo" size={13} />Undo</button>
+                    <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onundo(k); }} aria-label={t('Undo the staged change of the forward of {host}', { host: r.host })}><Icon name="undo" size={13} />{t('Undo')}</button>
                   {:else if owned(r) && v.ok}
                     <span class="acts">
-                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onedit(r); }} aria-label="Edit the forward of {r.host}">Edit</button>
-                      <button class="btn quiet small icon act del" type="button" onclick={(e) => { stop(e); onremove(r); }} aria-label="Delete the forward of {r.host}" title="Delete (staged, applied after review)"><Icon name="trash" size={14} /></button>
+                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onedit(r); }} aria-label={t('Edit the forward of {host}', { host: r.host })}>{t('Edit')}</button>
+                      <button class="btn quiet small icon act del" type="button" onclick={(e) => { stop(e); onremove(r); }} aria-label={t('Delete the forward of {host}', { host: r.host })} title={t('Delete (staged, applied after review)')}><Icon name="trash" size={14} /></button>
                     </span>
                   {:else if owned(r)}
                     <span class="acts">
-                      {#if !v.ok}<span class="ico" role="img" aria-label="Read-only: {owns(r).text}" title={owns(r).text}><Icon name="lock" size={12} /></span>{/if}
-                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onopen(r); }} aria-label="Details of the forward of {r.host}">Details</button>
+                      {#if !v.ok}<span class="ico" role="img" aria-label={t('Read-only: {why}', { why: owns(r).text })} title={owns(r).text}><Icon name="lock" size={12} /></span>{/if}
+                      <button class="btn quiet small act" type="button" onclick={(e) => { stop(e); onopen(r); }} aria-label={t('Details of the forward of {host}', { host: r.host })}>{t('Details')}</button>
                     </span>
                   {:else if adoptAllowed && (r.protected || r.read_only)}
-                    {@const why = r.protected ? 'Protected by the base policy: it cannot be adopted.' : v.ok ? 'It cannot be adopted.' : v.text}
-                    <button class="btn quiet small act" type="button" aria-disabled="true" onclick={stop} title={why} aria-label="Adopt the forward of {r.host}: not possible. {why}">Adopt</button>
+                    {@const why = r.protected ? t('Protected by the base policy: it cannot be adopted.') : v.ok ? t('It cannot be adopted.') : v.text}
+                    <button class="btn quiet small act" type="button" aria-disabled="true" onclick={stop} title={why} aria-label={t('Adopt the forward of {host}: not possible. {why}', { host: r.host, why })}>{t('Adopt')}</button>
                   {:else if adoptAllowed}
-                    <button class="btn quiet small act adopt" type="button" title="Adopt this forward: the gate manages it for a team" onclick={(e) => { stop(e); onadopt(r); }} aria-label="Adopt the forward of {r.host}">Adopt</button>
+                    <button class="btn quiet small act adopt" type="button" title={t('Adopt this forward: the gate manages it for a team')} onclick={(e) => { stop(e); onadopt(r); }} aria-label={t('Adopt the forward of {host}', { host: r.host })}>{t('Adopt')}</button>
                   {/if}
                 </td>
               {/if}
@@ -209,16 +213,16 @@
             <tr class="new staged-create">
               <td class="c-seal"><span class="plus" aria-hidden="true">+</span></td>
               <td class="c-name"><div class="name"><Host host={c.host} {zone} showZone={false} short /></div></td>
-              <td class="c-kind">{#if c.forward}<span class="kind">{c.forward.type === 'frame' ? 'Frame' : c.forward.type}</span>{/if}</td>
+              <td class="c-kind">{#if c.forward}<span class="kind">{c.forward.type === 'frame' ? t('Frame') : c.forward.type}</span>{/if}</td>
               <td class="c-target">
                 {#if c.forward}<span class="url mono" title={c.forward.url}>{c.forward.url}</span>{/if}
-                <span class="stagedtag create">Will be added</span>
+                <span class="stagedtag create">{t('Will be added')}</span>
               </td>
               <td class="c-owner"><span class="ro">—</span></td>
-              <td class="c-custody"><span class="ro">Not applied yet</span></td>
+              <td class="c-custody"><span class="ro">{t('Not applied yet')}</span></td>
               {#if !unmanaged}
                 <td class="c-act">
-                  <button class="btn quiet small act" type="button" onclick={() => onundo(stagedKey(c))} aria-label="Remove the new forward of {c.host}"><Icon name="undo" size={13} />Undo</button>
+                  <button class="btn quiet small act" type="button" onclick={() => onundo(stagedKey(c))} aria-label={t('Remove the new forward of {host}', { host: c.host })}><Icon name="undo" size={13} />{t('Undo')}</button>
                 </td>
               {/if}
             </tr>
@@ -229,11 +233,11 @@
   {:else if !loading}
     <div class="none">
       {#if filtered && total > 0}
-        <span>No URL forward matches the search.</span>
-        <button class="btn quiet small" type="button" onclick={onclearfilter}>Show every forward</button>
+        <span>{t('No URL forward matches the search.')}</span>
+        <button class="btn quiet small" type="button" onclick={onclearfilter}>{t('Show every forward')}</button>
       {:else}
-        <span>No URL forward in this zone.</span>
-        {#if canAdd}<span class="dim">Add one to send visitors of a name to another address.</span>{/if}
+        <span>{t('No URL forward in this zone.')}</span>
+        {#if canAdd}<span class="dim">{t('Add one to send visitors of a name to another address.')}</span>{/if}
       {/if}
     </div>
   {/if}
