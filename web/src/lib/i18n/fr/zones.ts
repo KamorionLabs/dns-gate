@@ -39,6 +39,9 @@ export const zones: Record<string, string> = {
   'record sets': 'enregistrements',
   synced: 'synchronisée',
   'Folder at the DNS provider': 'Dossier chez le fournisseur DNS',
+  'No DNS zone': 'Pas de zone DNS',
+  'The domain is in the provider account but has no DNS zone there (registered only, e.g. parked)':
+    'Le domaine est dans le compte du fournisseur, mais aucune zone DNS n’y est hébergée (domaine seulement enregistré, par exemple parqué)',
   '{n} drifted': '{n} modifiés hors gate',
   '1 drifted': '1 modifié hors gate',
   '1 managed': '1 géré',

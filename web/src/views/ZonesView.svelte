@@ -268,7 +268,7 @@
                 <a class="zname mono" href={zoneHref(z.zone)}>{z.zone}</a>
                 {#if multiProvider}<ProviderBadge provider={z.provider} />{/if}
                 {#if z.folder}<span class="mmeta fold mono" title={t('Folder at the DNS provider')}><Icon name="folder" size={12} />{z.folder}</span>{/if}
-                {#if z.last_synced_at}<span class="mmeta">{t(z.rrsets === 1 ? '{n} record set' : '{n} record sets', { n: num(z.rrsets) })}</span>{/if}
+                {#if z.no_zone}<span class="mmeta" title={t('The domain is in the provider account but has no DNS zone there (registered only, e.g. parked)')}>{t('No DNS zone')}</span>{:else if z.last_synced_at && z.rrsets !== undefined}<span class="mmeta">{t(z.rrsets === 1 ? '{n} record set' : '{n} record sets', { n: num(z.rrsets) })}</span>{/if}
                 {#if admin && managing !== z.zone}
                   <button class="btn quiet small manage" type="button" onclick={() => (managing = z.zone)} aria-label={t('Manage {zone}…', { zone: z.zone })}>{t('Manage…')}</button>
                 {/if}
