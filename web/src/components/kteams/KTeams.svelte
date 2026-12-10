@@ -80,7 +80,6 @@
       {@const d = details[tm.name]}
       {@const caps = d?.permissions?.length ? capabilities(d.permissions, zoneList) : []}
       {@const granted = caps.filter((c) => c.yes)}
-      {@const pct = caps.length ? Math.round((100 * granted.length) / caps.length) : 0}
       {@const members = d?.members ?? tm.members}
       {@const chips = members ? memberChips(members, memberLabel, groupDesc) : []}
       {@const desc = teamBlurb(d ?? tm)}
@@ -101,12 +100,9 @@
         {#if caps.length}
           <details class="fold caps">
             <summary>
-              <span class="sec">{t('Rights')}</span>
-              <span class="meter" role="img" aria-label={t('{pct}% of the rights of the gate', { pct })}><i style:width="{pct}%"></i></span>
-              <span class="pct num">{pct} %</span>
+              <span class="sec">{t('What the team can do')}</span>
               <Icon name="chevron" size={12} />
             </summary>
-            <p class="hint">{t('{n} of the {total} rights of the gate. The team may:', { n: granted.length, total: caps.length })}</p>
             <ul class="rights">
               {#each granted as c (c.action)}
                 <li>
@@ -305,26 +301,7 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
-  .meter {
-    flex: 1;
-    max-width: 220px;
-    height: 6px;
-    border-radius: 99px;
-    background: var(--rule-soft);
-    overflow: hidden;
-  }
-  .meter i {
-    display: block;
-    height: 100%;
-    border-radius: 99px;
-    background: var(--accent, var(--seal-ink));
-  }
-  .pct {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .caps .hint {
+  .caps .rights {
     margin-top: 10px;
   }
   .rights {
