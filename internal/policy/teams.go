@@ -264,6 +264,12 @@ func (s *Snapshot) TeamInfo(name string, storeOwners []string, withMembers bool)
 func (s *Snapshot) declaredInfo(name string, ref *uiapi.TeamInfo, withMembers bool) uiapi.TeamInfo {
 	t := s.teams[name]
 	ti := uiapi.TeamInfo{Name: name, Kind: uiapi.TeamKindDeclared, Layer: t.layer, Description: t.team.Description, Roles: []string{}}
+	if l, ok := s.looks[name]; ok {
+		ti.Label, ti.Logo = l.Label, l.Logo
+		if l.Description != "" {
+			ti.Description = l.Description
+		}
+	}
 	if ref != nil {
 		ti.Roles, ti.VirtualKeys = ref.Roles, ref.VirtualKeys
 	}

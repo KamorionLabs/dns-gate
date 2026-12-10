@@ -163,6 +163,16 @@ type PolicyDocument struct {
 	Bindings    []Binding         `json:"bindings"`
 	VirtualKeys []VirtualKey      `json:"virtual_keys"`
 	Delegated   *DelegatedObjects `json:"delegated,omitempty"`
+	// TeamLooks are how the console shows teams, base ones included: a
+	// display name, a logo and a description. They grant nothing.
+	TeamLooks map[string]TeamLook `json:"team_looks,omitempty"`
+}
+
+// TeamLook is how the console shows a team; empty fields keep the default.
+type TeamLook struct {
+	Label       string `json:"label,omitempty"`
+	Logo        string `json:"logo,omitempty"` // data:image/png|jpeg|webp;base64 URL
+	Description string `json:"description,omitempty"`
 }
 
 // DelegatedObjects are the managed roles and bindings owned by delegations,

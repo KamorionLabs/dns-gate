@@ -82,6 +82,7 @@ type Snapshot struct {
 	discovery  Discovery       // live account lists, nil without discovery
 	roles      map[string]*compiledRole
 	teams      map[string]*compiledTeam
+	looks      map[string]uiapi.TeamLook
 	strict     bool // team references must be declared (config teams block)
 	groups     map[string]*compiledGroup
 	groupNames []string
@@ -170,6 +171,7 @@ func compile(c *config.Config, base uiapi.PolicyDocument, managed *uiapi.PolicyD
 		discovery:  disc,
 		roles:      map[string]*compiledRole{},
 		teams:      map[string]*compiledTeam{},
+		looks:      map[string]uiapi.TeamLook{},
 		strict:     c.TeamsDeclared(),
 		groups:     map[string]*compiledGroup{},
 		protected:  c.Protected,
@@ -210,6 +212,9 @@ func compile(c *config.Config, base uiapi.PolicyDocument, managed *uiapi.PolicyD
 		}
 		for name, g := range doc.Groups {
 			s.groups[name] = &compiledGroup{name: name, layer: layer, members: g.Members}
+		}
+		for name, l := range doc.TeamLooks {
+			s.looks[name] = l // the managed layer, added last, wins
 		}
 		for name, t := range doc.Teams {
 			if _, taken := s.teams[name]; !taken {

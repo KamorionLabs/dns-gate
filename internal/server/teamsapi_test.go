@@ -259,6 +259,15 @@ func TestProposeKeepsActiveTeams(t *testing.T) {
 	if _, ok := d2.Document.Teams["ops-eu"]; !ok {
 		t.Fatalf("teams dropped by a proposal without them: %+v", d2.Document.Teams)
 	}
+	doc.TeamLooks = map[string]uiapi.TeamLook{"ops-eu": {Label: "Ops EU"}}
+	_, d4 := propose(t, e, carol, d.ID, doc)
+	if code, _ := post(t, e, carol, "/api/v1/policy/revisions/"+d4.ID+"/activate"); code != 200 {
+		t.Fatalf("activate looks: %d", code)
+	}
+	if _, d5 := propose(t, e, carol, d4.ID, managedDoc("*.dev")); d5.Document.TeamLooks["ops-eu"].Label != "Ops EU" {
+		t.Fatalf("team looks dropped by a proposal without them: %+v", d5.Document.TeamLooks)
+	}
+	d = d4
 	empty := managedDoc("*.dev")
 	empty.Teams = map[string]uiapi.Team{}
 	b, _ := json.Marshal(uiapi.ProposeRequest{ParentID: d.ID, Document: empty, Comment: "drop teams"})

@@ -495,6 +495,9 @@ func (s *Server) policyPropose(w http.ResponseWriter, r *http.Request, subj *ide
 	if req.Document.Teams == nil {
 		req.Document.Teams = activeDoc.Teams
 	}
+	if req.Document.TeamLooks == nil {
+		req.Document.TeamLooks = s.carriedLooks(activeDoc.TeamLooks, req.Document.Teams)
+	}
 	if e := s.carryDelegated(subj, &req.Document, activeDoc, req.TakeOver); e != nil {
 		s.policyAudit(r, subj, "policy.propose", "", "deny", e.reason, map[string]any{"take_over": req.TakeOver})
 		return e
@@ -852,4 +855,22 @@ func (s *Server) discoveryView(c *config.Config) *uiapi.ZonesDiscovery {
 	}
 	zd.Refresh = refresh.String()
 	return zd
+}
+
+// carriedLooks keeps the active team looks in a proposal that omits them,
+// except those of teams the proposal no longer declares.
+func (s *Server) carriedLooks(active map[string]uiapi.TeamLook, teams map[string]uiapi.Team) map[string]uiapi.TeamLook {
+	if len(active) == 0 {
+		return nil
+	}
+	base := s.cfg.Policy.Current().Base.Teams
+	out := map[string]uiapi.TeamLook{}
+	for name, l := range active {
+		_, inBase := base[name]
+		_, inDoc := teams[name]
+		if inBase || inDoc {
+			out[name] = l
+		}
+	}
+	return out
 }

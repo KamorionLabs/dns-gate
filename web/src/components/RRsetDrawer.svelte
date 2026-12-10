@@ -132,6 +132,8 @@
   const lastId = $derived(last ? identityLabel(last.by) : null);
   const mine = $derived(history ? recordHistory(history, rr.host, rr.type) : null);
   const canTransfer = $derived(!!ontransfer && !!ownership && !unmanaged && !!(rr.owner || reserved));
+  // The read-only reason under the actions (Kamorion layout); the adoption note then does not repeat "protected".
+  const roShown = $derived(!stagedKind && !(writable && (onedit || ondelete)) && !!readOnlyWhy && !unmanaged && (owned || rr.read_only || !!rr.alias));
   const tfName = $derived(`${rr.host === '@' ? 'apex' : rr.host}_${rr.type.toLowerCase()}.tf`);
 
   function backdrop(e: MouseEvent) {
@@ -150,7 +152,7 @@
   {#if !owned && !unmanaged && onadopt && !rr.read_only}
     <div class="adopt">
       {#if rr.protected}
-        <p class="dim"><Icon name="lock" size={12} /> {t('Protected by the base policy: it cannot be adopted.')}</p>
+        {#if !kam || !roShown}<p class="dim"><Icon name="lock" size={12} /> {t('Protected by the base policy: it cannot be adopted.')}</p>{/if}
       {:else if canAdopt}
         <button class="btn primary" type="button" onclick={onadopt}><Seal status="managed" size={13} />{t('Adopt this record set…')}</button>
         <p class="dim small">{t('Opens the adoption with this record set selected: you choose the owner team and review it before anything changes.')}</p>
@@ -179,9 +181,9 @@
     <section>
       <h3 class="eyebrow">{t('Alias target')}</h3>
       <ul class="values">
-        <li><CopyText text={rr.alias.target} label={t('alias target')} /></li>
+        <li title={kam ? `${t('Hosted zone')} ${rr.alias.hosted_zone_id} · ${rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}` : undefined}><CopyText text={rr.alias.target} label={t('alias target')} /></li>
       </ul>
-      <p class="dim small">{t('Hosted zone')} <span class="mono">{rr.alias.hosted_zone_id}</span> · {rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}</p>
+      {#if !kam}<p class="dim small">{t('Hosted zone')} <span class="mono">{rr.alias.hosted_zone_id}</span> · {rr.alias.evaluate_target_health ? t('target health evaluated') : t('target health not evaluated')}</p>{/if}
     </section>
   {/if}
 {/snippet}
@@ -235,7 +237,7 @@
           {#if rr.protected}<span class="flag" title={t('Protected by the base policy: no role can change it through the gate, even after adoption.')}><Icon name="lock" size={12} /> {t('Protected')}</span>{/if}
           {#if rr.adopted}<span class="flag">{t('Adopted')}</span>{/if}
           {#if roTag}<span class="flag">{roTag}</span>{/if}
-          {#if rr.alias}<span class="flag">{t('Alias')}</span>{/if}
+          {#if rr.alias && !kam}<span class="flag">{t('Alias')}</span>{/if}
         </div>
       </div>
       <button class="btn quiet icon close" type="button" aria-label={t('Close')} onclick={onclose}><Icon name="x" /></button>
@@ -263,10 +265,12 @@
 
         <dl class="kfacts">
           {#if !isFwd}<div><dt class="eyebrow">TTL</dt><dd class="num">{fmtTTL(rr.ttl)}</dd></div>{/if}
-          <div>
-            <dt class="eyebrow">{t('Owner team')}</dt>
-            <dd>{#if rr.owner}<a class="team" href={teamHref(rr.owner)}>{rr.owner}</a> {#if ownership?.mine}<span class="dim small">{t('your team')}</span>{/if}{:else}<span class="dim">—</span>{/if}</dd>
-          </div>
+          {#if rr.owner}
+            <div>
+              <dt class="eyebrow">{t('Owner team')}</dt>
+              <dd><a class="team" href={teamHref(rr.owner)}>{rr.owner}</a> {#if ownership?.mine}<span class="dim small">{t('your team')}</span>{/if}</dd>
+            </div>
+          {/if}
           {#if last && lastId}
             <div><dt class="eyebrow">{t('Last change')}</dt><dd title={lastId.full}>{lastId.label} · <RelTime iso={last.at} /></dd></div>
           {/if}
@@ -283,7 +287,7 @@
             {#if !stagedKind && writable && ondelete}<button class="btn danger" type="button" onclick={ondelete}><Icon name="trash" size={14} />{t('Delete')}</button>{/if}
           </div>
         {/if}
-        {#if !stagedKind && !(writable && (onedit || ondelete)) && readOnlyWhy && !unmanaged && (owned || rr.read_only || rr.alias)}
+        {#if roShown}
           <p class="ro-why"><Icon name="lock" size={13} /> {ownership && rr.owner && !ownership.mine ? ownership.text : readOnlyWhy}</p>
         {/if}
         {@render adopt()}
@@ -296,7 +300,7 @@
             </details>
           {/if}
 
-          {#if !whoCanHidden}
+          {#if !whoCanHidden && !rr.protected}
             <details class="ksec">
               <summary>
                 <span class="kname">{t('Who can change it')}</span>

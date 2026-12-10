@@ -4,6 +4,8 @@ export const kshell: Record<string, string> = {
   Overview: "Vue d'ensemble",
   Activity: 'Activité',
   'Members and rights': 'Membres et droits',
+  'Changed directly at the DNS provider, without going through the gate: see the Activity page.':
+    "Modifiés directement chez l'hébergeur DNS, sans passer par le gate : voir la page Activité.",
   done: 'fait',
   'Hello {name}': 'Bonjour {name}',
   'Every DNS zone of {name}, managed by DNS Gate.': 'Toutes les zones DNS de {name}, gérées par DNS Gate.',

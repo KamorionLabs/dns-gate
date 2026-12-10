@@ -31,15 +31,19 @@
     { key: 'error', label: 'Failed' },
   ];
 
-  // Kamorion tabs, by kind of event, counted over the loaded entries.
+  // Kamorion tabs, by kind of event, counted over the whole history (loaded at once, see fill).
   const kinds: { key: ActivityKind; label: string }[] = [
     { key: '', label: 'Everything' },
     { key: 'change', label: 'Record changes' },
     { key: 'transfer', label: 'Adoptions and transfers' },
+    { key: 'drift', label: 'Outside the gate' },
     { key: 'refused', label: 'Refusals and failures' },
   ];
 
   const PAGE = 25;
+  // The Kamorion tabs count every event: pages this large, up to KPAGES of them, before "Load older events".
+  const KPAGE = 500;
+  const KPAGES = 10;
   let zones = $state<ZoneSummary[]>([]);
   let entries = $state<AuditEntry[] | null>(null);
   let cursor = $state<string | undefined>(undefined);
@@ -71,7 +75,7 @@
       category: (!kam && filters.category) || undefined,
       decision: (!kam && filters.decision) || undefined,
       since: period?.minutes ? new Date(Date.now() - period.minutes * 60_000).toISOString() : undefined,
-      limit: PAGE,
+      limit: kam ? KPAGE : PAGE,
     };
   }
 
@@ -91,7 +95,7 @@
       got = [...got, ...page.entries];
       next = page.next_cursor;
       pages++;
-    } while (next && !includeReads && pages < 6 && got.filter((e) => !isRead(e)).length < wanted - PAGE / 2);
+    } while (next && (kam ? pages < KPAGES : !includeReads && pages < 6 && got.filter((e) => !isRead(e)).length < wanted - PAGE / 2));
     entries = got;
     cursor = next;
   }

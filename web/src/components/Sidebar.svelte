@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import type { ZoneSummary } from '../lib/types';
-  import { router, href, zoneHref, journalHref, teamsHref, policyHref } from '../lib/router.svelte';
+  import { router, href, zoneHref, journalHref, teamsHref, transfersHref, policyHref } from '../lib/router.svelte';
   import { inbox } from '../lib/inbox.svelte';
   import Icon from './Icon.svelte';
   import { t, num } from '../lib/i18n';
@@ -33,9 +33,11 @@
           ? 'connect'
           : router.route.name === 'policy' || router.route.name === 'proposal'
             ? 'policy'
-            : ['teams', 'team', 'transfers', 'transfer'].includes(router.route.name)
+            : ['teams', 'team'].includes(router.route.name)
               ? 'teams'
-              : 'home',
+              : ['transfers', 'transfer'].includes(router.route.name)
+                ? 'transfers'
+                : 'home',
   );
 </script>
 
@@ -46,6 +48,9 @@
     <a href={journalHref()} aria-current={section === 'journal' ? 'page' : undefined}><Icon name="history" size={15} />{t('Activity')}</a>
     <a href={teamsHref()} aria-current={section === 'teams' ? 'page' : undefined}>
       <Icon name="team" size={15} />{t('Teams')}
+    </a>
+    <a href={transfersHref()} aria-current={section === 'transfers' ? 'page' : undefined}>
+      <Icon name="transfer" size={15} />{t('Transfers')}
       {#if inbox.count}<span class="badge" title={t(inbox.count === 1 ? '{n} transfer waiting for your decision' : '{n} transfers waiting for your decision', { n: inbox.count })}>{inbox.count}</span>{/if}
     </a>
     <a href={policyHref()} aria-current={section === 'policy' ? 'page' : undefined}><Icon name="shield" size={15} />{t('Members and rights')}</a>

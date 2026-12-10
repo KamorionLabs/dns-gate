@@ -39,6 +39,8 @@ type TeamInfo struct {
 	Kind        string       `json:"kind"`
 	Layer       string       `json:"layer,omitempty"` // base | managed (declared teams)
 	Description string       `json:"description,omitempty"`
+	Label       string       `json:"label,omitempty"`   // display name (team_looks)
+	Logo        string       `json:"logo,omitempty"`    // data URL (team_looks)
 	Members     *TeamMembers `json:"members,omitempty"` // with policy.read only
 	Roles       []string     `json:"roles"`             // roles of the bindings naming the team
 	VirtualKeys []string     `json:"virtual_keys,omitempty"`
