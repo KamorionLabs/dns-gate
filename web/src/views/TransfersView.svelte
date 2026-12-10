@@ -19,8 +19,18 @@
     { key: 'expired', label: 'Expired' },
     { key: '', label: 'All' },
   ];
+  // Kamorion layout: three plain tabs, each grouping the gate's statuses.
+  const kam = $derived(look.brand === 'kamorion');
+  const ktabs: { key: string; label: string; statuses: TransferStatus[] }[] = [
+    { key: 'pending', label: 'Waiting for approval', statuses: ['proposed', 'applying', 'failed'] },
+    { key: 'approved', label: 'Approved transfers', statuses: ['applied'] },
+    { key: 'refused', label: 'Refused or expired', statuses: ['rejected', 'expired'] },
+  ];
+  const ktab = $derived(ktabs.find((k) => k.key === router.params.get('status')) ?? ktabs[0]!);
   const raw = $derived(router.params.get('status') ?? 'proposed');
-  const status = $derived((raw === 'all' ? '' : raw) as TransferStatus | '');
+  // shortcut: the API filters by one status, so Kamorion tabs read every transfer and filter here; fine while transfers stay a few hundred.
+  const status = $derived(kam ? '' : ((raw === 'all' ? '' : raw) as TransferStatus | ''));
+  const waiting = $derived(kam ? ktab.key === 'pending' : status === 'proposed');
   const zone = $derived(router.params.get('zone') ?? '');
 
   let list = $state<Transfer[] | null>(null);
@@ -61,8 +71,9 @@
   }
 
   // The requests the user may decide come first in the inbox.
-  const shown = $derived(status === 'proposed' && list ? [...list.filter((t) => t.can_decide), ...list.filter((t) => !t.can_decide)] : (list ?? []));
-  const mine = $derived(list?.filter((t) => t.can_decide).length ?? 0);
+  const inTab = $derived(kam ? (list ?? []).filter((x) => ktab.statuses.includes(x.status)) : (list ?? []));
+  const shown = $derived(waiting ? [...inTab.filter((t) => t.can_decide), ...inTab.filter((t) => !t.can_decide)] : inTab);
+  const mine = $derived(inTab.filter((t) => t.can_decide).length);
   // Who may approve a transfer or a rename, per the gate's setting.
   const rulesText = $derived(
     inbox.secondApprover === false
@@ -98,9 +109,15 @@
 
 <div class="toolbar">
   <div class="tabs" role="tablist" aria-label={t('Transfer status')}>
-    {#each tabs as tab (tab.key)}
-      <button role="tab" type="button" aria-selected={status === tab.key} onclick={() => router.setParams({ status: tab.key === 'proposed' ? undefined : tab.key || 'all' })}>{t(tab.label)}</button>
-    {/each}
+    {#if kam}
+      {#each ktabs as tab (tab.key)}
+        <button role="tab" type="button" aria-selected={ktab.key === tab.key} onclick={() => router.setParams({ status: tab.key === 'pending' ? undefined : tab.key })}>{t(tab.label)}</button>
+      {/each}
+    {:else}
+      {#each tabs as tab (tab.key)}
+        <button role="tab" type="button" aria-selected={status === tab.key} onclick={() => router.setParams({ status: tab.key === 'proposed' ? undefined : tab.key || 'all' })}>{t(tab.label)}</button>
+      {/each}
+    {/if}
   </div>
   {#if zone}
     <span class="zf">{t('Zone')} <span class="mono">{zone}</span> <button class="btn quiet small" type="button" onclick={() => router.setParams({ zone: undefined })}>{t('Show every zone')}</button></span>
@@ -111,13 +128,13 @@
   <div class="empty"><strong>{t('Transfers could not be loaded')}</strong>{error}</div>
 {:else if !list}
   <div class="skeleton bar"></div>
-{:else if list.length === 0}
+{:else if shown.length === 0 && !next}
   <div class="empty">
     <strong>{t('Nothing here')}</strong>
-    {status === 'proposed' ? t('No transfer is waiting for approval. Ask for one from a zone: select record sets of a team, then Transfer.') : t('No transfer with this status.')}
+    {waiting ? t('No transfer is waiting for approval. Ask for one from a zone: select record sets of a team, then Transfer.') : t('No transfer with this status.')}
   </div>
 {:else}
-  {#if status === 'proposed'}
+  {#if waiting}
     <p class="lead">{mine ? t('{n} waiting for your decision.', { n: mine }) : t('None of them waits for your decision.')}</p>
   {/if}
   <ol class="list">

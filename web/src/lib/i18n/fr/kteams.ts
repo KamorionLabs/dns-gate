@@ -64,4 +64,6 @@ export const kteams: Record<string, string> = {
   'Requests from a team, such as the IT team, to take over record sets of another team. Approve or refuse the ones waiting for you: a transfer changes who manages the records, never the DNS answer.':
     "Les demandes d'une équipe, l'équipe IT par exemple, pour reprendre des enregistrements d'une autre équipe. Approuvez ou refusez celles qui vous attendent : un transfert change qui gère les enregistrements, jamais la réponse DNS.",
   'Who may approve a transfer': 'Qui peut approuver un transfert',
+  'Approved transfers': 'Approuvés',
+  'Refused or expired': 'Refusés',
 };

@@ -29,6 +29,7 @@
   import ManageZone from '../components/ManageZone.svelte';
   import ZoneAccessView from '../components/policy/ZoneAccess.svelte';
   import RecordForm from '../components/RecordForm.svelte';
+  import KRecordEdit from '../components/kzone/KRecordEdit.svelte';
   import ReviewPanel from '../components/ReviewPanel.svelte';
   import ProviderBadge from '../components/ProviderBadge.svelte';
   import ForwardsSection from '../components/ForwardsSection.svelte';
@@ -134,12 +135,19 @@
   const existingAfter = $derived(keysAfter(split.records, staged.filter((c) => !isForward(c))));
   const forwardsAfter = $derived(keysAfter(split.forwards, staged.filter(isForward)));
 
+  // Kamorion layout: the record set edited in its own table row (key host/type).
+  let inlineKey = $state<string | null>(null);
   function onstage(c: StagedChange) {
     staged = stage(staged, c);
     formFor = fwdFormFor = null;
+    inlineKey = null;
   }
   function edit(r: RRset) {
     router.setParams({ rr: undefined });
+    if (kam && !isForward(r)) {
+      inlineKey = keyOf(r);
+      return;
+    }
     const f = { rr: r, staged: stagedFor(staged, r.host, r.type) };
     if (isForward(r)) fwdFormFor = f;
     else formFor = f;
@@ -345,7 +353,8 @@
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      open(r);
+      if (kam && inlineEditable(r)) inlineKey = inlineKey === keyOf(r) ? null : keyOf(r);
+      else open(r);
     }
   };
   const lastActor = (r: RRset) => r.updated_by ?? r.created_by;
@@ -381,8 +390,13 @@
   const kam = $derived(look.brand === 'kamorion');
   // A click in a row's menu or info tip stays there instead of opening the row.
   const rowClick = (e: MouseEvent, r: RRset) => {
-    if (!(e.target instanceof Element && e.target.closest('.kebab, .infotip'))) open(r);
+    if (e.target instanceof Element && e.target.closest('.kebab, .infotip')) return;
+    if (inlineEditable(r)) inlineKey = inlineKey === keyOf(r) ? null : keyOf(r);
+    else open(r);
   };
+  // A record set the viewer may change opens its editor in place; any other its details.
+  const inlineEditable = (r: RRset) =>
+    !selecting && !transferring && owned(r) && !isForward(r) && verdict(r).ok && stagedFor(staged, r.host, r.type)?.kind !== 'delete';
   /** Actions of one row that the console already runs; one the user may not run stays, disabled, with why. */
   function rowMenu(r: RRset): MenuItem[] {
     const st = stagedFor(staged, r.host, r.type);
@@ -707,7 +721,7 @@
             <tr
               class="{r.status}{st ? ' staged-' + st.kind : ''}"
               class:owned={owned(r)}
-              class:selected={selected === r || (selecting && picked.includes(k)) || (transferring && tpicked.includes(k))}
+              class:selected={selected === r || inlineKey === k || (selecting && picked.includes(k)) || (transferring && tpicked.includes(k))}
               class:inert={(selecting && (r.status !== 'foreign' || r.protected)) || (transferring && !pickable(r, transferFrom) && !tpicked.includes(k))}
               tabindex="0"
               onclick={(e) => rowClick(e, r)}
@@ -755,6 +769,22 @@
                 </td>
               {/if}
             </tr>
+            {#if inlineKey === k && !unmanaged}
+              <tr class="kedit-row">
+                <td colspan="5">
+                  <KRecordEdit
+                    {zone}
+                    rr={r}
+                    staged={st}
+                    existing={existingAfter}
+                    {onstage}
+                    ondelete={st ? undefined : () => { remove(r); inlineKey = null; }}
+                    ondetails={() => { inlineKey = null; router.setParams({ rr: k }, true); }}
+                    onclose={() => (inlineKey = null)}
+                  />
+                </td>
+              </tr>
+            {/if}
           {:else}
             <tr class="none">
               <td colspan="5">
@@ -2087,6 +2117,9 @@
     font-size: 12.5px;
     color: var(--ink-3);
     white-space: nowrap;
+  }
+  .ktable tr.kedit-row td {
+    padding: 0;
   }
   .ktable td.c-act {
     overflow: visible;

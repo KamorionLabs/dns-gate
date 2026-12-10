@@ -29,4 +29,7 @@ export const kzone: Record<string, string> = {
   '1 change': '1 changement',
   '{n} changes': '{n} changements',
   'Name servers and public resolvers': 'Serveurs de la zone et résolveurs publics',
+  Save: 'Enregistrer',
+  'History, propagation and more': 'Historique, propagation et plus',
+  'To rename, delete it and add a new one.': 'Pour le renommer : le supprimer puis en ajouter un nouveau.',
 };
