@@ -6,7 +6,10 @@
   import { audiencesOf, inZone, type Audience } from '../../lib/audience';
   import { rolesOf } from '../../lib/access';
   import { roleRights } from './roleRights';
+  import { iamRoleName, shortRole } from '../../lib/members';
+  import { teamLabel } from '../../lib/teamLabel';
   import KebabMenu from '../KebabMenu.svelte';
+  import InfoTip from '../kzone/InfoTip.svelte';
   import Icon from '../Icon.svelte';
   import { t } from '../../lib/i18n';
 
@@ -20,10 +23,6 @@
   const p = $derived(policyState.data);
   const rights = $derived(p ? roleRights(p) : null);
   const members = $derived(p ? audiencesOf(p).filter((a) => a.kind !== 'key') : []);
-
-  const COMPARE = '\u0000compare';
-  let sel = $state('');
-  const cur = $derived(rights && (sel === COMPARE || rights.names.includes(sel)) ? sel : (rights?.names[0] ?? ''));
 
   // Member action that waits for an inline explanation before the draft opens.
   let pending = $state<{ id: string; kind: 'role' | 'zones' | 'remove' } | null>(null);
@@ -77,12 +76,27 @@
       });
     return t('This opens a policy proposal that removes {member} from its roles: you remove its bindings in the draft, and the change applies once the revision is reviewed.', { member: a.title });
   }
-  // Long lists: the first lines say enough, the rest behind "Show n more".
-  const SHOWN = 5;
-  let allCan = $state(false);
-  let allCannot = $state(false);
-  const canNow = $derived(rights?.can[cur] ?? []);
-  const cannotNow = $derived(rights?.cannot[cur] ?? []);
+  // Rights of a role out of every right some role grants, as on the team cards.
+  const granted = (i: number) => rights?.rows.filter((r) => r.by[i]).length ?? 0;
+
+  const groupsAll = $derived(p ? { ...p.base.document.groups, ...(p.managed?.groups ?? {}) } : {});
+  const teamsAll = $derived(p ? { ...(p.base.document.teams ?? {}), ...(p.managed?.teams ?? {}) } : {});
+  const looks = $derived(p?.managed?.team_looks ?? {});
+  const teamName = (n: string) => teamLabel({ name: n, description: looks[n]?.description ?? teamsAll[n]?.description, label: looks[n]?.label });
+
+  // A member in plain words: a group by its description, an IAM role by its short name.
+  function who(a: Audience): { title: string; sub: string; icon: 'team' | 'pipeline' | 'human' | 'key' } {
+    if (a.id.startsWith('group:')) {
+      const g = a.id.slice('group:'.length);
+      return { title: a.title, sub: groupsAll[g]?.description ?? a.subtitle, icon: 'team' };
+    }
+    const role = a.title.startsWith('role/') ? a.title.slice('role/'.length) : a.members.map(iamRoleName).find(Boolean);
+    if (role) return { title: shortRole(role), sub: t('AWS IAM role of a pipeline'), icon: 'pipeline' };
+    return { title: a.title, sub: a.subtitle, icon: a.kind === 'people' ? 'human' : 'pipeline' };
+  }
+
+  const MEMBERS_HELP =
+    'Groups of the sign-in directory (AWS IAM Identity Center) and IAM roles of the pipelines. They are declared in the gate configuration, kept in Terraform: they change through a Terraform change, not here.';
 </script>
 
 <header class="head">
@@ -121,63 +135,8 @@
   <section class="card">
     <div class="card-h">
       <div>
-        <h2>{t('What each role can do')}</h2>
-        <p class="sub">{t('Set by the DNS Gate policy, versioned and reviewed.')}</p>
-        {#if cur !== COMPARE && rolesOf(p)[cur]?.description}<p class="sub">{rolesOf(p)[cur]?.description}</p>{/if}
-      </div>
-      {#if rights.names.length}
-        <label class="field">
-          <span class="sr-only">{t('Role')}</span>
-          <select value={cur} onchange={(e) => ((sel = e.currentTarget.value), (allCan = allCannot = false))}>
-            {#each rights.names as n (n)}<option value={n}>{n}</option>{/each}
-            {#if rights.names.length > 1}<option value={COMPARE}>{t('Compare roles')}</option>{/if}
-          </select>
-          <span class="chev"><Icon name="chevron" size={12} /></span>
-        </label>
-      {/if}
-    </div>
-    <div class="card-b">
-      {#if !rights.names.length}
-        <p class="dim">{t('No role in the policy.')}</p>
-      {:else if cur === COMPARE}
-        <div class="tw">
-          <table class="matrix">
-            <thead><tr><th>{t('Action')}</th>{#each rights.names as n (n)}<th class="mono">{n}</th>{/each}</tr></thead>
-            <tbody>
-              {#each rights.rows as r (r.text)}
-                <tr>
-                  <td>{r.text}</td>
-                  {#each r.by as yes, i (i)}
-                    <td class="mk">{#if yes}<span class="rk y" title={t('Can')}><Icon name="check" size={12} /></span>{:else}<span class="rk n" title={t('Cannot')}><Icon name="x" size={12} /></span>{/if}</td>
-                  {/each}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      {:else}
-        <div class="rcols">
-          <div>
-            <p class="tsec">{t('Can')}</p>
-            {#each allCan ? canNow : canNow.slice(0, SHOWN) as s (s)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing')}</p>{/each}
-            {#if canNow.length > SHOWN}<button class="linkish" type="button" onclick={() => (allCan = !allCan)}>{allCan ? t('Show less') : t('Show {n} more', { n: canNow.length - SHOWN })}</button>{/if}
-          </div>
-          <div>
-            <p class="tsec">{t('Cannot')}</p>
-            {#each allCannot ? cannotNow : cannotNow.slice(0, SHOWN) as s (s)}<p class="rl muted"><span class="rk n"><Icon name="x" size={12} /></span>{s}</p>{:else}<p class="rl muted">{t('Nothing another role can do')}</p>{/each}
-            {#if cannotNow.length > SHOWN}<button class="linkish" type="button" onclick={() => (allCannot = !allCannot)}>{allCannot ? t('Show less') : t('Show {n} more', { n: cannotNow.length - SHOWN })}</button>{/if}
-          </div>
-        </div>
-      {/if}
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card-h">
-      <div>
-        <h2>{t('Members')}</h2>
-        <p class="sub">{lockHint(p) ?? t('Menu ⋯ to change a role, open zones or remove a member: the change becomes a revision, reviewed before it applies.')}</p>
-        {#if members.some(fromFile)}<p class="sub">{t('Members marked “config” come from the configuration file: they change through Git and a redeploy.')}</p>{/if}
+        <h2>{t('Members')} <InfoTip label={t('Where the members come from')} text={t(MEMBERS_HELP)} /></h2>
+        <p class="sub">{t('Who can sign in or call the gate, with their role and team.')}</p>
       </div>
     </div>
     {#if members.length}
@@ -186,14 +145,23 @@
           <thead><tr><th>{t('Member')}</th><th>{t('Role')}</th><th>{t('Team')}</th><th class="act"><span class="sr-only">{t('Actions')}</span></th></tr></thead>
           <tbody>
             {#each members as a (a.id)}
+              {@const w = who(a)}
               <tr class:on={pending?.id === a.id}>
                 <td>
-                  <b>{a.title}</b>{#if fromFile(a)}<span class="cfg">{t('config')}</span>{/if}
-                  <small>{a.subtitle}</small>
+                  <span class="who"><span class="ico"><Icon name={w.icon} size={14} /></span><span><b>{w.title}</b><small>{w.sub}</small></span></span>
                 </td>
-                <td><div class="chips">{#each [...new Set(a.roles)] as r (r)}<span class="role mono" class:admin={/admin/i.test(r)}>{r}</span>{/each}</div></td>
-                <td><div class="chips">{#each [...new Set(a.teams.filter(Boolean))] as tm (tm)}<span class="zchip mono">{tm}</span>{/each}</div></td>
-                <td class="act"><KebabMenu items={items(p, a)} label={t('Actions on {member}', { member: a.title })} /></td>
+                <td>
+                  <div class="chips">{#each a.roles as r (r)}<span class="role mono" class:admin={/admin/i.test(r)}>{r}</span>{/each}</div>
+                  {#each a.roles.filter((r) => rolesOf(p)[r]?.description) as r (r)}<small>{rolesOf(p)[r]?.description}</small>{/each}
+                </td>
+                <td><div class="chips">{#each a.teams as tm (tm)}<span class="zchip">{teamName(tm)}</span>{/each}</div></td>
+                <td class="act">
+                  {#if fromFile(a)}
+                    <span class="lock" title={t('Set in the gate configuration (Terraform): changed there, not here')}><Icon name="lock" size={14} /><span class="sr-only">{t('Set in the gate configuration (Terraform): changed there, not here')}</span></span>
+                  {:else}
+                    <KebabMenu items={items(p, a)} label={t('Actions on {member}', { member: a.title })} />
+                  {/if}
+                </td>
               </tr>
               {#if pending?.id === a.id}
                 <tr class="confirm" class:warn={pending.kind === 'remove'}>
@@ -214,6 +182,56 @@
       </div>
     {:else}
       <p class="card-b dim">{t('No group or identity is bound to a role.')}</p>
+    {/if}
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <div>
+        <h2>{t('Roles')}</h2>
+        <p class="sub">{t('What each role allows. Open a role for the detail.')}</p>
+      </div>
+    </div>
+    {#if !rights.names.length}
+      <p class="card-b dim">{t('No role in the policy.')}</p>
+    {:else}
+      <ul class="rlist">
+        {#each rights.names as n, i (n)}
+          <li>
+            <details class="fold">
+              <summary>
+                <span class="role mono" class:admin={/admin/i.test(n)}>{n}</span>
+                <span class="rdesc">{rolesOf(p)[n]?.description ?? rights.can[n]?.[0] ?? ''}</span>
+                <span class="rn">{t('{n} rights of {total}', { n: granted(i), total: rights.rows.length })}</span>
+                <Icon name="chevron" size={12} />
+              </summary>
+              <div class="rbody">
+                {#each rights.can[n] ?? [] as line (line)}<p class="rl"><span class="rk y"><Icon name="check" size={12} /></span>{line}</p>{:else}<p class="rl muted">{t('Nothing')}</p>{/each}
+              </div>
+            </details>
+          </li>
+        {/each}
+      </ul>
+      {#if rights.names.length > 1}
+        <details class="fold cmp">
+          <summary><span>{t('Compare roles')}</span><Icon name="chevron" size={12} /></summary>
+          <div class="tw">
+            <table class="matrix">
+              <thead><tr><th>{t('Action')}</th>{#each rights.names as n (n)}<th class="mono">{n}</th>{/each}</tr></thead>
+              <tbody>
+                {#each rights.rows as r (r.text)}
+                  <tr>
+                    <td>{r.text}</td>
+                    {#each r.by as yes, i (i)}
+                      <td class="mk">{#if yes}<span class="rk y" title={t('Can')}><Icon name="check" size={12} /></span>{:else}<span class="rk n" title={t('Cannot')}><Icon name="x" size={12} /></span>{/if}</td>
+                    {/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      {/if}
     {/if}
   </section>
 {:else}
@@ -313,28 +331,6 @@
     font-size: 13px;
     max-width: 70ch;
   }
-  .card-h .field {
-    height: 40px;
-    border-radius: 10px;
-    border-color: transparent;
-    background: var(--well);
-  }
-  .field select {
-    min-width: 180px;
-  }
-  .rcols {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-  }
-  .tsec {
-    margin-bottom: var(--s2);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-3);
-  }
   .rl {
     display: flex;
     align-items: flex-start;
@@ -369,9 +365,6 @@
     overflow-x: auto;
     border-top: 1px solid var(--rule);
   }
-  .card-b .tw {
-    border-top: 0;
-  }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -403,22 +396,8 @@
   .matrix td.mk {
     text-align: center;
   }
-  .card-b .matrix th:first-child,
-  .card-b .matrix td:first-child {
-    padding-left: 0;
-  }
   td b {
     font-weight: 600;
-  }
-  .cfg {
-    margin-left: var(--s2);
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--well);
-    color: var(--ink-3);
-    font-size: 11px;
-    font-weight: 500;
-    vertical-align: 1px;
   }
   td small {
     display: block;
@@ -508,16 +487,89 @@
   .bar {
     height: 120px;
   }
-  @media (max-width: 1000px) {
-    .rcols {
-      grid-template-columns: 1fr;
-    }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .linkish {
-    all: unset;
+  .who {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--well);
+    color: var(--ink-3);
+  }
+  .lock {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: var(--ink-4, var(--ink-3));
+    cursor: help;
+  }
+  .rlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .rlist li {
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
     cursor: pointer;
-    margin-top: var(--s2);
-    color: var(--accent, var(--seal-ink));
+    list-style: none;
+  }
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold > summary:hover {
+    background: var(--well);
+  }
+  .fold > summary:focus-visible {
+    outline: 2px solid var(--accent, var(--seal-ink));
+    outline-offset: -2px;
+  }
+  .fold > summary :global(svg) {
+    flex: none;
+    color: var(--ink-3);
+    transform: rotate(-90deg);
+    transition: transform 0.15s;
+  }
+  .fold[open] > summary :global(svg) {
+    transform: none;
+  }
+  .rdesc {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+  .rn {
+    color: var(--ink-3);
     font-size: 12px;
+    white-space: nowrap;
+  }
+  .rbody {
+    padding: 0 24px 12px 24px;
+  }
+  .cmp > summary {
+    color: var(--ink-3);
+    font-size: 13px;
   }
 </style>

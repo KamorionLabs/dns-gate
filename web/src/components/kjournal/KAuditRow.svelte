@@ -11,6 +11,7 @@
   import { inverse, mergeStaged, revertable } from './revert';
   import { diffLine, fullName } from './diffline';
   import Icon from '../Icon.svelte';
+  import InfoTip from '../kzone/InfoTip.svelte';
   import { t } from '../../lib/i18n';
 
   // One journal entry in the Kamorion look: what, who and when, the change, and its outcome.
@@ -26,6 +27,8 @@
     expire: 'Expiry',
   };
   const MAX = 3;
+  const DRIFT_HELP =
+    'This record was changed directly at the DNS provider (the AWS console, another tool), without going through the gate. The gate found it during its periodic check and blocks writes on it until an administrator adopts it again.';
   const applied = $derived(entry.decision === 'allow');
   // A detected drift is recorded as allowed, but the gate wrote nothing.
   const drift = $derived(isDrift(entry));
@@ -80,12 +83,15 @@
         <span>{actionLabel(entry.action)}</span>
         {#if zone}<a class="name zone" href={zoneHref(zone)}>{zone}</a>{/if}
       {/if}
-      {#if kind}<span class="kind">{kind}</span>{/if}
+      {#if kind}<span class="kind">{kind}{#if drift}<InfoTip label={t('What a change outside the gate is')} text={t(DRIFT_HELP)} />{/if}</span>{/if}
     </div>
-    <div class="meta">
-      <span title={who.full}>{who.label}</span>
-      <span aria-hidden="true">·</span><time datetime={entry.time}>{at}</time>
-    </div>
+    <!-- A drift is always found by the gate's own check: who adds nothing, the pill keeps when. -->
+    {#if !drift}
+      <div class="meta">
+        <span title={who.full}>{who.label}</span>
+        <span aria-hidden="true">·</span><time datetime={entry.time}>{at}</time>
+      </div>
+    {/if}
   </div>
 
   <div class="side">
@@ -94,7 +100,7 @@
         <Icon name="undo" size={14} />{busy ? t('Loading…') : t('Revert the change')}
       </button>
     {/if}
-    <span class="pill {status}" title={t('Request {id}', { id: entry.request_id })}>{#if applied && !drift}<i class="dot" aria-hidden="true"></i>{/if}{statusText}</span>
+    <span class="pill {status}" title={drift ? t('Detected on {at}', { at }) : t('Request {id}', { id: entry.request_id })}>{#if applied && !drift}<i class="dot" aria-hidden="true"></i>{/if}{statusText}</span>
   </div>
 
   {#if changes.length}
@@ -200,6 +206,9 @@
     color: #aab3c2;
   }
   .kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 2px 9px;
     border-radius: 999px;
     background: var(--well);

@@ -394,6 +394,15 @@ export interface PolicyDocument {
   virtual_keys: VirtualKey[];
   /** Roles and bindings owned by policy delegations (managed layer only, never edited here). */
   delegated?: DelegatedObjects;
+  /** How the console shows teams, base ones included; omitted in a proposal, the active ones are kept. */
+  team_looks?: Record<string, TeamLook>;
+}
+
+export interface TeamLook {
+  label?: string;
+  /** data:image/png|jpeg|webp;base64 URL, at most 48 KiB. */
+  logo?: string;
+  description?: string;
 }
 
 /** Who manages a delegated object. */
@@ -679,6 +688,9 @@ export interface TeamInfo {
   kind: TeamKind;
   layer?: 'base' | 'managed';
   description?: string;
+  /** Display name and logo (data URL) set in the policy's team_looks. */
+  label?: string;
+  logo?: string;
   /** With policy.read only. */
   members?: { groups?: string[]; subjects?: SubjectMatcher[] };
   roles: string[];

@@ -130,7 +130,7 @@
       </span>
       {#if z.tainted || z.pending}
         <span class="flags">
-          {#if z.tainted}<span class="flag">{t(z.tainted === 1 ? '1 drifted' : '{n} drifted', { n: z.tainted })}</span>{/if}
+          {#if z.tainted}<span class="flag" title={t('Changed directly at the DNS provider, without going through the gate: see the Activity page.')}>{t(z.tainted === 1 ? '1 drifted' : '{n} drifted', { n: z.tainted })}</span>{/if}
           {#if z.pending}<span class="flag">{t('{n} pending', { n: z.pending })}</span>{/if}
         </span>
       {/if}

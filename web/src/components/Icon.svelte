@@ -3,7 +3,7 @@
     | 'search' | 'sun' | 'moon' | 'logout' | 'copy' | 'check' | 'lock' | 'clock' | 'x' | 'chevron'
     | 'arrow' | 'human' | 'pipeline' | 'key' | 'gate' | 'alert' | 'history' | 'filter'
     | 'plus' | 'trash' | 'shield' | 'flask' | 'doc' | 'undo' | 'download' | 'team' | 'transfer' | 'folder'
-    | 'grid' | 'list' | 'dots' | 'info';
+    | 'grid' | 'list' | 'dots' | 'info' | 'edit';
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -25,6 +25,8 @@
     <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />
   {:else if name === 'dots'}
     <circle cx="3.5" cy="8" r="0.6" fill="currentColor" /><circle cx="8" cy="8" r="0.6" fill="currentColor" /><circle cx="12.5" cy="8" r="0.6" fill="currentColor" />
+  {:else if name === 'edit'}
+    <path d="M10.5 3 13 5.5l-7.5 7.5H3v-2.5L10.5 3ZM9 4.5 11.5 7" />
   {:else if name === 'info'}
     <circle cx="8" cy="8" r="6" /><path d="M8 7.25v3.75M8 5h.01" />
   {:else if name === 'search'}

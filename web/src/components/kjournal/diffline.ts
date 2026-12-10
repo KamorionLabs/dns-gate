@@ -3,6 +3,7 @@
 import type { AuditEntry, ChangeOp } from '../../lib/types';
 import type { ShownChange } from '../../lib/journal';
 import { forwardText } from '../../lib/forwards';
+import { isDrift } from '../../lib/journal';
 
 export type DiffPart =
   | { k: 'type' | 'ttl'; from: string | number; to: string | number }
@@ -36,7 +37,7 @@ export function diffLine(c: ShownChange, max = 3): DiffPart[] {
 export const fullName = (host: string, zone: string) => (host === '@' || host === '' ? zone : zone ? `${host}.${zone}` : host);
 
 /** Tabs of the Kamorion activity, by kind of event. */
-export type ActivityKind = '' | 'change' | 'transfer' | 'refused';
+export type ActivityKind = '' | 'change' | 'transfer' | 'drift' | 'refused';
 
 const WRITES: ChangeOp[] = ['create', 'update', 'delete'];
 const MOVES: ChangeOp[] = ['adopt', 'transfer'];
@@ -44,6 +45,7 @@ const MOVES: ChangeOp[] = ['adopt', 'transfer'];
 /** Whether an entry belongs to a tab; tabs overlap only through "everything". */
 export function inKind(e: AuditEntry, kind: ActivityKind): boolean {
   if (kind === 'refused') return e.decision !== 'allow';
+  if (kind === 'drift') return isDrift(e);
   if (kind === '' || e.decision !== 'allow') return kind === '';
   const ops = (e.changes ?? []).map((c) => c.op);
   if (kind === 'transfer') return ops.some((o) => MOVES.includes(o)) || (!ops.length && /adopt|transfer/.test(e.action));

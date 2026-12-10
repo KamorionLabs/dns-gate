@@ -7,6 +7,8 @@
   import { renameRule, transferRule } from '../lib/teams';
   import { inbox } from '../lib/inbox.svelte';
   import { t } from '../lib/i18n';
+  import { look } from '../lib/look.svelte';
+  import InfoTip from '../components/kzone/InfoTip.svelte';
 
   const tabs: { key: TransferStatus | ''; label: string }[] = [
     { key: 'proposed', label: 'Waiting for approval' },
@@ -61,27 +63,36 @@
   // The requests the user may decide come first in the inbox.
   const shown = $derived(status === 'proposed' && list ? [...list.filter((t) => t.can_decide), ...list.filter((t) => !t.can_decide)] : (list ?? []));
   const mine = $derived(list?.filter((t) => t.can_decide).length ?? 0);
+  // Who may approve a transfer or a rename, per the gate's setting.
+  const rulesText = $derived(
+    inbox.secondApprover === false
+      ? t('Moving record sets to another team is asked for, then approved by someone, the requester included, who for every record set of the request may write it through the roles of the owner team or holds dns.ownership.approve on it. The gate does not require a second approver: whoever asks may apply it at once, and the journal keeps both steps. A team rename needs {rule}.',
+        { rule: renameRule(false) },)
+      : inbox.secondApprover
+        ? t('Moving record sets to another team takes two people: someone asks, then another person approves who, for every record set of the request, may write it through the roles of the owner team or holds dns.ownership.approve on it. Nobody approves their own request, even under another identity, and only people approve, not pipelines. A team rename needs {rule}.',
+        { rule: renameRule(true) },)
+        : t('Moving record sets to another team is asked for, then approved by {who}. A team rename needs {rule}.', { who: transferRule(''), rule: renameRule() }),
+  );
 </script>
 
-<header class="head">
-  <p class="eyebrow">{t('Teams')}</p>
-  <h1>{t('Ownership transfers')}</h1>
-  <p class="meta">
-    {#if inbox.secondApprover === false}
-      {t(
-        'Moving record sets to another team is asked for, then approved by someone, the requester included, who for every record set of the request may write it through the roles of the owner team or holds dns.ownership.approve on it. The gate does not require a second approver: whoever asks may apply it at once, and the journal keeps both steps. A team rename needs {rule}.',
-        { rule: renameRule(false) },
-      )}
-    {:else if inbox.secondApprover}
-      {t(
-        'Moving record sets to another team takes two people: someone asks, then another person approves who, for every record set of the request, may write it through the roles of the owner team or holds dns.ownership.approve on it. Nobody approves their own request, even under another identity, and only people approve, not pipelines. A team rename needs {rule}.',
-        { rule: renameRule(true) },
-      )}
-    {:else}
-      {t('Moving record sets to another team is asked for, then approved by {who}. A team rename needs {rule}.', { who: transferRule(''), rule: renameRule() })}
-    {/if}
-  </p>
-</header>
+
+
+{#if look.brand === 'kamorion'}
+  <header class="head kam">
+    <p class="eyebrow">{t('Transfers')}</p>
+    <h1>{t('Transfer requests')}</h1>
+    <p class="meta">
+      {t('Requests from a team, such as the IT team, to take over record sets of another team. Approve or refuse the ones waiting for you: a transfer changes who manages the records, never the DNS answer.')}
+      <InfoTip label={t('Who may approve a transfer')} text={rulesText} />
+    </p>
+  </header>
+{:else}
+  <header class="head">
+    <p class="eyebrow">{t('Teams')}</p>
+    <h1>{t('Ownership transfers')}</h1>
+    <p class="meta">{rulesText}</p>
+  </header>
+{/if}
 
 <TeamsNav active="transfers" />
 
@@ -128,6 +139,28 @@
   .meta {
     color: var(--ink-3);
     max-width: 80ch;
+  }
+  /* Kamorion headings, as on the other pages of the layout. */
+  .kam {
+    gap: 6px;
+    margin-bottom: 26px;
+  }
+  .kam .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent, var(--seal-ink));
+  }
+  .kam h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--seal-ink);
+  }
+  .kam .meta {
+    max-width: 760px;
+    font-size: 14.5px;
   }
   .toolbar {
     display: flex;

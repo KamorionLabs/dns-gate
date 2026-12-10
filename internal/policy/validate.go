@@ -131,6 +131,7 @@ func ValidateManaged(c *config.Config, base uiapi.PolicyDocument, d uiapi.Policy
 			matcher(fmt.Sprintf("%s.members.subjects[%d]", at, i), m)
 		}
 	}
+	validateTeamLooks(&v, base, d)
 	teams := teamRefs{strict: c.TeamsDeclared(), base: base.Teams, doc: d.Teams}
 	validateManagedFamilies(&v, c, d, &teams)
 

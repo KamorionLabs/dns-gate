@@ -39,4 +39,8 @@ export const kpolicy: Record<string, string> = {
   'No group or identity is bound to a role.': "Aucun groupe ni aucune identité n'est lié à un rôle.",
   'Also bound in the configuration file or by a delegation: a revision cannot remove it entirely':
     'Aussi lié dans le fichier de configuration ou par une délégation : une révision ne peut pas le retirer entièrement',
+  'AWS IAM role of a pipeline': "Rôle IAM AWS d'un pipeline",
+  'Who can sign in or call the gate, with their role and team.': 'Qui peut se connecter ou appeler le gate, avec son rôle et son équipe.',
+  'Set in the gate configuration (Terraform): changed there, not here': 'Défini dans la configuration du gate (Terraform) : se change là-bas, pas ici',
+  'What each role allows. Open a role for the detail.': 'Ce que chaque rôle permet. Dépliez un rôle pour le détail.',
 };
